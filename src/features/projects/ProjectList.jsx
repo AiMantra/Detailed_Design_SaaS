@@ -114,6 +114,8 @@ const ProjectList = () => {
   const [showMultiLog, setShowMultiLog] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [projectCodeQuery, setProjectCodeQuery] = useState("");
+  const [shortNameTerm, setShortNameTerm] = useState("");
+  const [shortNameQuery, setShortNameQuery] = useState("");
   const PAGE_SIZE = 10;
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedCard, setExpandedCard] = useState(null);
@@ -161,6 +163,7 @@ const ProjectList = () => {
     page_size: PAGE_SIZE,
     ...(sourceId ? { source_id: sourceId } : {}),
     ...(projectCodeQuery ? { project_code: projectCodeQuery } : {}),
+    ...(shortNameQuery ? { short_name: shortNameQuery } : {}),
   });
 
   // Create lookup maps for IDs to names
@@ -236,6 +239,17 @@ const ProjectList = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchTerm]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const nextQuery = shortNameTerm.trim();
+      if (nextQuery === shortNameQuery) return;
+      setCurrentPage(1);
+      setShortNameQuery(nextQuery);
+    }, 2000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shortNameTerm]);
+
   // Load lookup data once
   useEffect(() => {
     const loadLookups = async () => {
@@ -283,7 +297,7 @@ const ProjectList = () => {
     return () => {
       cancelled = true;
     };
-  }, [dispatch, currentPage, projectCodeQuery, sourceId]);
+  }, [dispatch, currentPage, projectCodeQuery, shortNameQuery, sourceId]);
 
   // Refresh data
   const loadData = async () => {
@@ -1223,6 +1237,7 @@ const ProjectList = () => {
       const allProjects = await projectService.getAllProjectsLessDetails(user, {
         ...(sourceId ? { source_id: sourceId } : {}),
         ...(projectCodeQuery ? { project_code: projectCodeQuery } : {}),
+        ...(shortNameQuery ? { short_name: shortNameQuery } : {}),
       });
 
       if (!allProjects || allProjects.length === 0) {
@@ -2638,6 +2653,19 @@ const ProjectList = () => {
                   placeholder="Search by project code..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div className="flex-1 relative">
+                <Search
+                  className="absolute left-3 top-3 text-gray-400"
+                  size={20}
+                />
+                <input
+                  type="text"
+                  placeholder="Search by short name..."
+                  value={shortNameTerm}
+                  onChange={(e) => setShortNameTerm(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>

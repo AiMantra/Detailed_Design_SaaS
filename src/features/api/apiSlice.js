@@ -648,7 +648,7 @@ export const fetchOnlyProjectsList = createAsyncThunk(
   'api/fetchOnlyProjectsList',
   async (arg, { rejectWithValue, getState }) => {
     try {
-      const { page = 1, page_size = 10, source_id, project_code } = arg || {};
+      const { page = 1, page_size = 10, source_id, project_code, short_name } = arg || {};
       const { auth } = getState();
       const user = auth.user;
 
@@ -657,6 +657,7 @@ export const fetchOnlyProjectsList = createAsyncThunk(
         page_size,
         source_id,
         project_code,
+        short_name,
       });
 
       if (Array.isArray(response)) {

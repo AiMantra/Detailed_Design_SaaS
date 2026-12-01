@@ -107,12 +107,13 @@ export const projectService = {
     return projectService.getProjectsListSimple({ source_id });
   },
 
-  getProjectsLessDetails: async (user, { page = 1, page_size = 10, source_id, project_code } = {}) => {
+  getProjectsLessDetails: async (user, { page = 1, page_size = 10, source_id, project_code, short_name } = {}) => {
     try {
       const params = withListScope({ page, page_size });
       const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
       if (lockedSource) params.source_id = lockedSource;
       if (project_code) params.project_code = project_code;
+      if (short_name) params.short_name = short_name;
       const response = await api.get('/get-projects-list/', { params });
       const data = response.data;
       if (Array.isArray(data)) {
@@ -130,13 +131,14 @@ export const projectService = {
     }
   },
 
-  getAllProjectsLessDetails: async (user, { source_id, project_code } = {}) => {
+  getAllProjectsLessDetails: async (user, { source_id, project_code, short_name } = {}) => {
     try {
       const page_size = 100;
       const params = withListScope({ page: 1, page_size });
       const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
       if (lockedSource) params.source_id = lockedSource;
       if (project_code) params.project_code = project_code;
+      if (short_name) params.short_name = short_name;
 
       const firstResponse = await api.get('/get-projects-list/', { params });
       const firstData = firstResponse.data;
