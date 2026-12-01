@@ -20,6 +20,7 @@ const REPORT_SOURCE_ORDER = [
   PROJECT_SOURCE_IDS.INTERNAL,
   PROJECT_SOURCE_IDS.PROJECT_COORDINATION,
   PROJECT_SOURCE_IDS.DESIGN,
+  PROJECT_SOURCE_IDS.LAB_SAPTAGON,
 ];
 
 const REPORT_SOURCE_LABELS = {
@@ -211,6 +212,8 @@ const GENERIC_TYPE_KEYS = new Set(
     "project coordination",
     "projectcoordination",
     "design",
+    "lab saptagon",
+    "labsaptagon",
     "other",
     "unknown",
   ].map((s) => normalizeLookupKey(s))
@@ -242,6 +245,9 @@ function inferSourceFromLabel(text) {
   if (lower.includes("detail design") || lower.includes("detaildesign")) return PROJECT_SOURCE_IDS.DETAIL_DESIGN;
   if (lower.includes("project coordination") || lower.includes("projectcoordination")) {
     return PROJECT_SOURCE_IDS.PROJECT_COORDINATION;
+  }
+  if (lower.includes("lab saptagon") || lower.includes("labsaptagon")) {
+    return PROJECT_SOURCE_IDS.LAB_SAPTAGON;
   }
   if (/\bdesign\b/.test(lower)) return PROJECT_SOURCE_IDS.DESIGN;
   if (/\bpre[\s-]?bid\b/.test(lower)) return PROJECT_SOURCE_IDS.PREBID;

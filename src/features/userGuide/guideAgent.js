@@ -202,6 +202,7 @@ function parseSourceFromText(text) {
     return PROJECT_SOURCE_IDS.DETAIL_DESIGN;
   }
   if (/\bproject\s*coordination\b/i.test(lower)) return PROJECT_SOURCE_IDS.PROJECT_COORDINATION;
+  if (/\blab\s*saptagon\b|\blabsaptagon\b/i.test(lower)) return PROJECT_SOURCE_IDS.LAB_SAPTAGON;
   if (/\bdesign\b/i.test(lower)) return PROJECT_SOURCE_IDS.DESIGN;
   return null;
 }

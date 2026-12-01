@@ -13,6 +13,7 @@ export const PROJECT_SOURCE_IDS = {
   INTERNAL: "c4e54604-9a83-4065-b798-ad0e58673793",
   PROJECT_COORDINATION: "c4e54604-9a83-4065-b798-ad0e58673794",
   DESIGN: "c4e54604-9a83-4065-b798-ad0e58673795",
+  LAB_SAPTAGON: "c4e54604-9a83-4065-b798-ad0e58673796",
 };
 
 /** HRMS division/sub-company that should only see Aimantra projects */
@@ -42,6 +43,8 @@ export const PROJECT_TYPE_SOURCE_IDS = {
   admincivilmantra: PROJECT_SOURCE_IDS.INTERNAL,
   "project coordination": PROJECT_SOURCE_IDS.PROJECT_COORDINATION,
   design: PROJECT_SOURCE_IDS.DESIGN,
+  "lab saptagon": PROJECT_SOURCE_IDS.LAB_SAPTAGON,
+  labsaptagon: PROJECT_SOURCE_IDS.LAB_SAPTAGON,
 };
 
 /** source UUID → display label */
@@ -56,6 +59,7 @@ export const PROJECT_TYPE_LABELS = {
   [PROJECT_SOURCE_IDS.INTERNAL]: "admincivilmantra",
   [PROJECT_SOURCE_IDS.PROJECT_COORDINATION]: "Project Coordination",
   [PROJECT_SOURCE_IDS.DESIGN]: "Design",
+  [PROJECT_SOURCE_IDS.LAB_SAPTAGON]: "Lab Saptagon",
 };
 
 export const PROJECT_TYPE_FILTER_OPTIONS = [
@@ -70,6 +74,7 @@ export const PROJECT_TYPE_FILTER_OPTIONS = [
   { value: "admincivilmantra", label: "admincivilmantra" },
   { value: "project coordination", label: "Project Coordination" },
   { value: "design", label: "Design" },
+  { value: "lab saptagon", label: "Lab Saptagon" },
 ];
 
 /** Create / Update Project Type dropdown options */
@@ -84,6 +89,7 @@ export const PROJECT_TYPE_FORM_OPTIONS = [
   { value: PROJECT_SOURCE_IDS.INTERNAL, label: "admincivilmantra" },
   { value: PROJECT_SOURCE_IDS.PROJECT_COORDINATION, label: "Project Coordination" },
   { value: PROJECT_SOURCE_IDS.DESIGN, label: "Design" },
+  { value: PROJECT_SOURCE_IDS.LAB_SAPTAGON, label: "Lab Saptagon" },
 ];
 
 /** DPR, Prebid, BD & Account: client/branch (and some units) optional */
@@ -97,7 +103,8 @@ export function isRelaxedProjectType(sourceId) {
     sourceId === PROJECT_SOURCE_IDS.HR ||
     sourceId === PROJECT_SOURCE_IDS.INTERNAL ||
     sourceId === PROJECT_SOURCE_IDS.PROJECT_COORDINATION ||
-    sourceId === PROJECT_SOURCE_IDS.DESIGN
+    sourceId === PROJECT_SOURCE_IDS.DESIGN ||
+    sourceId === PROJECT_SOURCE_IDS.LAB_SAPTAGON
   );
 }
 
@@ -106,8 +113,11 @@ export function isSaptagonOnlyProjectType(projectOrSourceId) {
   return (
     sid === PROJECT_SOURCE_IDS.PROJECT_COORDINATION ||
     sid === PROJECT_SOURCE_IDS.DESIGN ||
+    sid === PROJECT_SOURCE_IDS.LAB_SAPTAGON ||
     projectOrSourceId === "project coordination" ||
-    projectOrSourceId === "design"
+    projectOrSourceId === "design" ||
+    projectOrSourceId === "lab saptagon" ||
+    projectOrSourceId === "labsaptagon"
   );
 }
 
@@ -291,10 +301,11 @@ export function canSeeSaptagonProjectTypes() {
   return isSaptagonSubCompanyUser();
 }
 
-const SAPTAGON_FILTER_KEYS = new Set(["project coordination", "design"]);
+const SAPTAGON_FILTER_KEYS = new Set(["project coordination", "design", "lab saptagon"]);
 const SAPTAGON_FORM_SOURCE_IDS = new Set([
   PROJECT_SOURCE_IDS.PROJECT_COORDINATION,
   PROJECT_SOURCE_IDS.DESIGN,
+  PROJECT_SOURCE_IDS.LAB_SAPTAGON,
 ]);
 
 export function getVisibleProjectTypeFilterOptions() {

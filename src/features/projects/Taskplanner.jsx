@@ -60,9 +60,26 @@ const samePlannedWork = (planner, log) => {
     return Boolean(sameProject && sameActivity && sameStart);
 };
 
+const previewChars = (text, limit = 40, empty = "No description provided.") => {
+    const value = String(text || "").trim();
+    if (!value) return { preview: empty, truncated: false };
+    if (value.length <= limit) return { preview: value, truncated: false };
+    return { preview: `${value.slice(0, limit)}…`, truncated: true };
+};
+
+const TruncatedLabel = ({ text, empty = "—", className = "", limit = 40 }) => {
+    const { preview, truncated } = previewChars(text, limit, empty);
+    return (
+        <span className={`${className} whitespace-normal break-words`} title={truncated ? String(text).trim() : undefined}>
+            {preview}
+        </span>
+    );
+};
+
 const DescriptionNote = ({ text, className = "text-xs text-gray-600" }) => {
     const [open, setOpen] = useState(false);
     const body = String(text || "").trim();
+    const { preview, truncated } = previewChars(body);
 
     return (
         <>
@@ -75,9 +92,13 @@ const DescriptionNote = ({ text, className = "text-xs text-gray-600" }) => {
                 >
                     <FileText size={14} />
                 </button>
-                <span className={`${className} line-clamp-2`}>
-                    {body || "No description provided."}
-                </span>
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    className={`${className} text-left whitespace-normal break-words max-w-[240px] ${truncated ? "cursor-pointer hover:text-blue-600" : ""}`}
+                >
+                    {preview}
+                </button>
             </div>
             <AnimatePresence>
                 {open && (
@@ -299,16 +320,16 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.2 }}
                         className="overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse whitespace-nowrap">
+                        <div className="overflow-hidden">
+                            <table className="w-full text-left border-collapse table-fixed">
                                 <thead>
                                     <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
-                                        <th className="px-4 py-3 font-medium w-3" />
-                                        <th className="px-4 py-3 font-medium">Project</th>
-                                        <th className="px-4 py-3 font-medium">Activity / Subactivity</th>
-                                        <th className="px-4 py-3 font-medium">Planned</th>
-                                        <th className="px-4 py-3 font-medium">Actual log</th>
-                                        <th className="px-4 py-3 font-medium text-center">Status</th>
+                                        <th className="px-4 py-3 font-medium w-8" />
+                                        <th className="px-4 py-3 font-medium w-[18%]">Project</th>
+                                        <th className="px-4 py-3 font-medium w-[18%]">Activity / Subactivity</th>
+                                        <th className="px-4 py-3 font-medium w-[28%]">Planned</th>
+                                        <th className="px-4 py-3 font-medium w-[22%]">Actual log</th>
+                                        <th className="px-4 py-3 font-medium text-center w-[12%]">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -326,13 +347,14 @@ const EmployeeComparisonCard = ({ employee, date }) => {
 
                                                 {/* Project */}
                                                 <td className="px-4 py-4">
-                                                    <div className="flex items-center gap-1.5">
+                                                    <div className="flex items-center gap-1.5 min-w-0">
                                                         <Briefcase size={13} className="text-gray-400 shrink-0" />
-                                                        <span className="font-mono bg-gray-100 px-2 py-0.5 rounded text-xs text-gray-700">
-                                                            {p?.project_name || w?.project_name || "—"}
-                                                        </span>
+                                                        <TruncatedLabel
+                                                            className="font-mono bg-gray-100 px-2 py-0.5 rounded text-xs text-gray-700"
+                                                            text={p?.project_name || w?.project_name}
+                                                        />
                                                     </div>
-                                                    <p className="text-xs text-gray-400 mt-0.5 pl-5">
+                                                    <p className="text-xs text-gray-400 mt-0.5 pl-5 truncate">
                                                         {p?.project_code || w?.project_code || ""}
                                                     </p>
                                                 </td>
@@ -340,16 +362,21 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                                                 {/* Activity / Subactivity */}
                                                 <td className="px-4 py-4">
                                                     <p className="text-sm font-medium text-gray-700">
-                                                        {p?.activity_name || w?.activity_name || "—"}
+                                                        <TruncatedLabel
+                                                            className="text-sm font-medium text-gray-700"
+                                                            text={p?.activity_name || w?.activity_name}
+                                                        />
                                                     </p>
-                                                    <p className="text-xs text-gray-400 mt-0.5 flex items-center gap-1">
-                                                        <AlignLeft size={11} />
-                                                        {p?.subactivity_name || w?.subactivity_name || "—"}
+                                                    <p className="text-xs text-gray-400 mt-0.5 flex items-start gap-1 min-w-0">
+                                                        <AlignLeft size={11} className="shrink-0 mt-0.5" />
+                                                        <TruncatedLabel
+                                                            text={p?.subactivity_name || w?.subactivity_name}
+                                                        />
                                                     </p>
                                                 </td>
 
                                                 {/* Planned time */}
-                                                <td className="px-4 py-4">
+                                                <td className="px-4 py-4 align-top">
                                                     {p ? (
                                                         <div className="space-y-1">
                                                             <div className="flex items-center gap-1.5 text-xs text-gray-600">
@@ -429,7 +456,7 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                                                 </td>
 
                                                 {/* Actual worklog */}
-                                                <td className="px-4 py-4">
+                                                <td className="px-4 py-4 align-top">
                                                     {w ? (
                                                         <div className="space-y-1">
                                                             {/* <div className="flex items-center gap-1.5 text-xs text-gray-600">
@@ -550,8 +577,8 @@ const EmployeeComparisonCard = ({ employee, date }) => {
 const MyTasksTable = ({ group }) => {
     const isUnscheduled = group.date === "Unscheduled";
     return (
-        <div className="overflow-x-auto w-full">
-            <table className="w-full text-left border-collapse">
+        <div className="overflow-hidden w-full">
+            <table className="w-full text-left border-collapse table-fixed">
                 <thead>
                     <tr className="bg-gray-50/80 text-gray-500 text-[11px] font-bold uppercase tracking-wider border-b border-gray-200">
                         <th className="px-6 py-4 whitespace-nowrap">Task Note</th>
@@ -592,31 +619,34 @@ const MyTasksTable = ({ group }) => {
                                         </div>
                                     </div>
                                 </td>
-                                <td className="px-6 py-4 whitespace-nowrap">
-                                    <div className="flex items-center gap-3">
+                                <td className="px-6 py-4">
+                                    <div className="flex items-center gap-3 min-w-0">
                                         <div className="p-1.5 bg-gray-100 rounded-md shrink-0">
                                             <Briefcase size={14} className="text-gray-500" />
                                         </div>
-                                        <div className="flex flex-col">
-                                            <span className="text-sm font-semibold text-gray-700">
-                                                {task?.project_detail?.project_name || task.project_name || "Unnamed project"}
-                                            </span>
-
+                                        <div className="flex flex-col min-w-0">
+                                            <TruncatedLabel
+                                                className="text-sm font-semibold text-gray-700"
+                                                text={task?.project_detail?.project_name || task.project_name}
+                                                empty="Unnamed project"
+                                            />
                                         </div>
                                     </div>
                                 </td>
 
                                 {/* Subactivity details stacked */}
 
-                                <td className="px-6 py-4 whitespace-nowrap">
-                                    <div className="flex items-center gap-3">
+                                <td className="px-6 py-4 max-w-[280px]">
+                                    <div className="flex items-start gap-3">
                                         <div className="p-1.5 bg-gray-100 rounded-md shrink-0">
                                             <AlignLeft size={14} className="text-gray-500" />
                                         </div>
-                                        <div className="flex flex-col">
-                                            <span className="text-sm font-semibold text-gray-700">
-                                                {task.subactivity_detail?.subactivity_name || task.subactivity_name || "Unnamed subactivity"}
-                                            </span>
+                                        <div className="flex flex-col min-w-0">
+                                            <TruncatedLabel
+                                                className="text-sm font-semibold text-gray-700"
+                                                text={task.subactivity_detail?.subactivity_name || task.subactivity_name}
+                                                empty="Unnamed subactivity"
+                                            />
                                             <span className="text-[11px] text-gray-400 mt-0.5">
                                                 {task.activity_detail?.activity_name || task.activity_name || "Unknown activity"}
                                             </span>
