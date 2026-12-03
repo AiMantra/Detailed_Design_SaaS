@@ -24,11 +24,11 @@ const mapHRMSRoleToAppRole = (hrmsRole, additionalData = {}) => {
     return 'USER';
   }
 
-  if (additionalData.sitemanagement_role) {
-    const siteRole = additionalData.sitemanagement_role.toLowerCase();
-    if (siteRole.includes('account')) return 'ACCOUNT';
-    if (siteRole.includes('admin')) return 'ADMIN';
-  }
+  // if (additionalData.sitemanagement_role) {
+  //   const siteRole = additionalData.sitemanagement_role.toLowerCase();
+  //   if (siteRole.includes('account')) return 'ACCOUNT';
+  //   if (siteRole.includes('admin')) return 'ADMIN';
+  // }
 
   return 'USER';
 };
