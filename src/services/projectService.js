@@ -1,9 +1,14 @@
 
 import api from './api';
-import { PROJECT_TYPE_SOURCE_IDS, PROJECT_SOURCE_IDS, SAPTAGON_COMPANY_ID, canSeeAimantraProjects, canSeeAllCompanies, isAimantraOnlyUser, isAimantraAllowedEmp, isSaptagonOnlyUser, applyUserProjectVisibility, getProjectSourceId } from '../constants/projectSources';
+import { PROJECT_TYPE_SOURCE_IDS, PROJECT_SOURCE_IDS, SAPTAGON_COMPANY_ID, canSeeAimantraProjects, canSeeAllCompanies, isAimantraOnlyUser, isAimantraAllowedEmp, isSaptagonOnlyUser, isSaptagonSubCompanyUser, applyUserProjectVisibility, getProjectSourceId } from '../constants/projectSources';
 
-function withListScope(params = {}) {
+function withListScope(params = {}, { source_id } = {}) {
   if (canSeeAllCompanies()) params.all_companies = true;
+  // Saptagon employees can also see BD projects across companies
+  if (isSaptagonOnlyUser() && source_id === PROJECT_SOURCE_IDS.BD) {
+    params.all_companies = true;
+    return params;
+  }
   if (isSaptagonOnlyUser()) params.company_id = SAPTAGON_COMPANY_ID;
   return params;
 }
@@ -35,6 +40,31 @@ async function appendAimantraForAllowlist(list, source_id) {
   } catch {
     return list;
   }
+}
+
+/** Saptagon employees also get BD projects (not locked to Saptagon company). */
+async function appendBdForSaptagon(list, source_id) {
+  if (!isSaptagonSubCompanyUser()) return list;
+  if (source_id && source_id !== PROJECT_SOURCE_IDS.BD) return list;
+  if (source_id === PROJECT_SOURCE_IDS.BD) return list;
+  const already = (list || []).some(
+    (p) => String(getProjectSourceId(p)) === PROJECT_SOURCE_IDS.BD
+  );
+  if (already) return list;
+  try {
+    const response = await api.get("/get-projects-lists/", {
+      params: { source_id: PROJECT_SOURCE_IDS.BD, all_companies: true },
+    });
+    const extra = Array.isArray(response.data) ? response.data : response.data?.results || [];
+    return mergeProjectLists(list, extra);
+  } catch {
+    return list;
+  }
+}
+
+async function appendExtraProjects(list, source_id) {
+  const withAimantra = await appendAimantraForAllowlist(list, source_id);
+  return appendBdForSaptagon(withAimantra, source_id);
 }
 
 
@@ -73,13 +103,13 @@ export const projectService = {
 
   getProjectsListSimple: async ({ source_id } = {}) => {
     try {
-      const params = withListScope({});
       const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
+      const params = withListScope({}, { source_id: lockedSource });
       if (lockedSource) params.source_id = lockedSource;
       const response = await api.get('/get-projects-lists/', { params });
       const data = response.data;
       const list = Array.isArray(data) ? data : (data?.results || []);
-      const merged = await appendAimantraForAllowlist(list, lockedSource);
+      const merged = await appendExtraProjects(list, lockedSource);
       return applyUserProjectVisibility(merged);
     } catch (error) {
       console.error('Error fetching projects:', error);
@@ -109,18 +139,18 @@ export const projectService = {
 
   getProjectsLessDetails: async (user, { page = 1, page_size = 10, source_id, project_code, short_name } = {}) => {
     try {
-      const params = withListScope({ page, page_size });
       const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
+      const params = withListScope({ page, page_size }, { source_id: lockedSource });
       if (lockedSource) params.source_id = lockedSource;
       if (project_code) params.project_code = project_code;
       if (short_name) params.short_name = short_name;
       const response = await api.get('/get-projects-list/', { params });
       const data = response.data;
       if (Array.isArray(data)) {
-        const merged = await appendAimantraForAllowlist(data, lockedSource);
+        const merged = await appendExtraProjects(data, lockedSource);
         return applyUserProjectVisibility(merged);
       }
-      const merged = await appendAimantraForAllowlist(data?.results || [], lockedSource);
+      const merged = await appendExtraProjects(data?.results || [], lockedSource);
       return {
         ...data,
         results: applyUserProjectVisibility(merged),
@@ -134,8 +164,8 @@ export const projectService = {
   getAllProjectsLessDetails: async (user, { source_id, project_code, short_name } = {}) => {
     try {
       const page_size = 100;
-      const params = withListScope({ page: 1, page_size });
       const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
+      const params = withListScope({ page: 1, page_size }, { source_id: lockedSource });
       if (lockedSource) params.source_id = lockedSource;
       if (project_code) params.project_code = project_code;
       if (short_name) params.short_name = short_name;
@@ -144,7 +174,7 @@ export const projectService = {
       const firstData = firstResponse.data;
 
       if (Array.isArray(firstData)) {
-        const merged = await appendAimantraForAllowlist(firstData, lockedSource);
+        const merged = await appendExtraProjects(firstData, lockedSource);
         return applyUserProjectVisibility(merged);
       }
 
@@ -158,7 +188,7 @@ export const projectService = {
         results = results.concat(nextResponse.data?.results || []);
       }
 
-      const merged = await appendAimantraForAllowlist(results, lockedSource);
+      const merged = await appendExtraProjects(results, lockedSource);
       return applyUserProjectVisibility(merged);
     } catch (error) {
       console.error('Error fetching all projects:', error);

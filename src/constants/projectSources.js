@@ -371,7 +371,11 @@ export function applyUserProjectVisibility(projects = []) {
   if (isSaptagonSubCompanyUser()) {
     const hasCompanyMeta = projects.some((p) => getProjectCompanyIds(p).length > 0);
     const saptagon = hasCompanyMeta ? projects.filter(isSaptagonProject) : projects;
-    return allowAimantra ? mergeProjectsByKey([saptagon, aimantraProjects]) : saptagon;
+    const bdProjects = projects.filter(
+      (p) => String(getProjectSourceId(p)) === PROJECT_SOURCE_IDS.BD
+    );
+    const withBd = mergeProjectsByKey([saptagon, bdProjects]);
+    return allowAimantra ? mergeProjectsByKey([withBd, aimantraProjects]) : withBd;
   }
 
   const hasSourceMeta = projects.some((p) => getProjectSourceId(p));
