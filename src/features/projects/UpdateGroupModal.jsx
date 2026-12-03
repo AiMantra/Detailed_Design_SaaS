@@ -532,14 +532,6 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                 skipsRequiredWorkType(projectChoices.find((p) => String(p.id || p.project_id) === String(r.projectId))) ||
                 skipsRequiredWorkType(detailFor(r.projectId));
             if (!skipWorkType && !r.workType) errs[`${r._id}.workType`] = true;
-            const listed = projectChoices.find((p) => String(p.id || p.project_id) === String(r.projectId));
-            if (
-                (showsWorklogLetterNumber(r.projectType) ||
-                    showsWorklogLetterNumber(listed || detailFor(r.projectId))) &&
-                !r.letterNumber
-            ) {
-                errs[`${r._id}.letterNumber`] = true;
-            }
         });
 
         if (!date) errs["date"] = "Date is required";
@@ -762,7 +754,7 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                                         <th className="px-2 pb-1 text-center min-w-[68px]">Work Type</th>
                                         )}
                                         {showLetterColumn && (
-                                        <th className="px-2 pb-1 text-left min-w-[180px]">Letter No <span className="text-red-400">*</span></th>
+                                        <th className="px-2 pb-1 text-left min-w-[180px]">Letter No</th>
                                         )}
                                         <th className="px-2 pb-1 text-left min-w-[190px]">Description</th>
                                         {/* <th className="px-1 py-2 text-center">Edit</th> */}
@@ -1004,8 +996,6 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                                                                 value={row.letterNumber || ""}
                                                                 onChange={(letterNumber) => updateRow(row._id, "letterNumber", letterNumber)}
                                                                 compact
-                                                                required
-                                                                error={e("letterNumber")}
                                                             />
                                                         ) : (
                                                             <span className="text-[10px] text-gray-400">—</span>

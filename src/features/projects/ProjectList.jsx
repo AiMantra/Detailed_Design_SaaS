@@ -819,14 +819,6 @@ const ProjectList = () => {
       return;
     }
 
-    if (showsWorklogLetterNumber(timeLogProject) && !timeLogData.letter_number) {
-      dispatch(showSnackbar({
-        message: 'Please select a letter number',
-        type: 'error'
-      }));
-      return;
-    }
-
     setIsSaving(true);
     try {
       await dispatch(saveDailyWorkLog({
@@ -1565,7 +1557,7 @@ const ProjectList = () => {
               ) && (
                 <div className="mb-4">
                   <label className="text-sm font-medium text-gray-700 mb-1 block">
-                    Letter Number <span className="text-red-500">*</span>
+                    Letter Number
                   </label>
                   <LetterNumberSelect
                     projectId={selectedTaskfortimelog.project_id}
@@ -1573,8 +1565,6 @@ const ProjectList = () => {
                     onChange={(letterNumber) =>
                       setTimeLogData({ ...timeLogData, letter_number: letterNumber })
                     }
-                    required
-                    error={!timeLogData.letter_number}
                   />
                 </div>
               )}
@@ -1614,13 +1604,7 @@ const ProjectList = () => {
                     dateTampered ||
                     !timeLogData.startTime ||
                     !timeLogData.endTime ||
-                    timeLogData.endTime <= timeLogData.startTime ||
-                    (showsWorklogLetterNumber(
-                      expandedProjectDetails[selectedTaskfortimelog.project_id] ||
-                      projectsOnly.find(
-                        (p) => String(p.id || p.project_id) === String(selectedTaskfortimelog.project_id)
-                      )
-                    ) && !timeLogData.letter_number)
+                    timeLogData.endTime <= timeLogData.startTime
                   }
                   className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2 transition"
                 >
