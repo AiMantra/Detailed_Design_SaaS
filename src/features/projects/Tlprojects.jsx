@@ -265,6 +265,9 @@ const TlProjectList = () => {
             setIsInitialLoading(true);
             setLoadingMessage("Loading Projects");
             setLoadingSubMessage("Fetching project data...");
+            const safety = setTimeout(() => {
+                if (!cancelled) setIsInitialLoading(false);
+            }, 20000);
             try {
                 await dispatch(fetchOnlyProjectsList(getProjectListParams())).unwrap();
             } catch (error) {
@@ -275,6 +278,7 @@ const TlProjectList = () => {
                     }));
                 }
             } finally {
+                clearTimeout(safety);
                 if (!cancelled) setIsInitialLoading(false);
             }
         };

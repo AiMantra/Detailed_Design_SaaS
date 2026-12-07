@@ -278,6 +278,10 @@ const ProjectList = () => {
       setIsInitialLoading(true);
       setLoadingMessage("Loading Projects");
       setLoadingSubMessage("Fetching project data...");
+      // Never leave the UI blocked if the API stalls
+      const safety = setTimeout(() => {
+        if (!cancelled) setIsInitialLoading(false);
+      }, 20000);
       try {
         await dispatch(fetchOnlyProjectsList(getProjectListParams())).unwrap();
       } catch (error) {
@@ -290,6 +294,7 @@ const ProjectList = () => {
           );
         }
       } finally {
+        clearTimeout(safety);
         if (!cancelled) setIsInitialLoading(false);
       }
     };

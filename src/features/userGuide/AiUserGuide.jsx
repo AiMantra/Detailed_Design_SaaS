@@ -139,7 +139,7 @@ function buildActions(customRange, singleDayRange) {
     {
       id: "weekly",
       label: "Weekly report",
-      hint: "Split by Detail Design, DPR, HR, Aimantra",
+      hint: "Split by Detail Design, DPR, DPR—FLS, HR Civilmantra/Saptagon, Aimantra",
       icon: FileBarChart2,
       group: "reports",
       intent: () => ({ type: "all_projects_report", dateRange: rangeLastWeek() }),

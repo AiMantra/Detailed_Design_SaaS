@@ -7,12 +7,23 @@ import {
   PROJECT_TYPE_LABELS,
   PROJECT_TYPE_SOURCE_IDS,
   getProjectSourceId,
+  getProjectCompanyIds,
+  isSaptagonProject,
 } from "../../constants/projectSources";
+
+/** Synthetic report group keys (not API source UUIDs) */
+export const REPORT_GROUP_IDS = {
+  HR_CIVILMANTRA: "hr:civilmantra",
+  HR_SAPTAGON: "hr:saptagon",
+  DPR_FLS: "dpr:fls",
+};
 
 const REPORT_SOURCE_ORDER = [
   PROJECT_SOURCE_IDS.DETAIL_DESIGN,
   PROJECT_SOURCE_IDS.DPR,
-  PROJECT_SOURCE_IDS.HR,
+  REPORT_GROUP_IDS.DPR_FLS,
+  REPORT_GROUP_IDS.HR_CIVILMANTRA,
+  REPORT_GROUP_IDS.HR_SAPTAGON,
   PROJECT_SOURCE_IDS.AIMANTRA,
   PROJECT_SOURCE_IDS.PREBID,
   PROJECT_SOURCE_IDS.BD,
@@ -25,7 +36,11 @@ const REPORT_SOURCE_ORDER = [
 
 const REPORT_SOURCE_LABELS = {
   ...PROJECT_TYPE_LABELS,
-  [PROJECT_SOURCE_IDS.HR]: "HR (hrcivilmantra)",
+  [PROJECT_SOURCE_IDS.HR]: "HR",
+  [REPORT_GROUP_IDS.HR_CIVILMANTRA]: "HR — Civilmantra",
+  [REPORT_GROUP_IDS.HR_SAPTAGON]: "HR — Saptagon",
+  [PROJECT_SOURCE_IDS.DPR]: "DPR",
+  [REPORT_GROUP_IDS.DPR_FLS]: "DPR — FLS",
 };
 
 export function reportSourceLabel(sourceId) {
@@ -33,14 +48,70 @@ export function reportSourceLabel(sourceId) {
   return REPORT_SOURCE_LABELS[sourceId] || PROJECT_TYPE_LABELS[sourceId] || "Other / Unclassified";
 }
 
+function projectTextBlob(...parts) {
+  return parts
+    .flat()
+    .filter(Boolean)
+    .map((p) => String(p).trim())
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+/** FLS projects under DPR (code/name/short name). */
+export function isFlsProject(meta, code = "", name = "") {
+  const text = projectTextBlob(
+    code,
+    name,
+    meta?.project_code,
+    meta?.code,
+    meta?.project_name,
+    meta?.short_name,
+    meta?.name,
+    meta?.description
+  );
+  if (!text) return false;
+  return /\bfls\b/.test(text) || text.includes("fls-") || text.includes("-fls") || text.startsWith("fls ");
+}
+
+function companyLooksSaptagon(project) {
+  if (!project) return false;
+  if (isSaptagonProject(project)) return true;
+  const names = [
+    project?.company_detail?.name,
+    project?.company_name,
+    project?.company,
+    ...getProjectCompanyIds(project),
+  ]
+    .map((v) => String(v || "").toLowerCase())
+    .join(" ");
+  return names.includes("saptagon");
+}
+
+/**
+ * Bifurcate HR (Civilmantra vs Saptagon) and DPR FLS into separate report sections.
+ * Real API source UUID stays in `sourceId`; this returns the display/group key.
+ */
+export function resolveReportGroupId(sourceId, meta, code = "", name = "", extras = []) {
+  const sid = String(sourceId || "");
+  if (sid === PROJECT_SOURCE_IDS.HR) {
+    const saptagon = [meta, ...extras].some((p) => companyLooksSaptagon(p));
+    return saptagon ? REPORT_GROUP_IDS.HR_SAPTAGON : REPORT_GROUP_IDS.HR_CIVILMANTRA;
+  }
+  if (sid === PROJECT_SOURCE_IDS.DPR && isFlsProject(meta, code, name)) {
+    return REPORT_GROUP_IDS.DPR_FLS;
+  }
+  return sid;
+}
+
 function groupProjectRowsBySource(projectRows) {
   const map = new Map();
   (projectRows || []).forEach((row) => {
-    const sourceId = row.sourceId || "";
+    const sourceId = row.reportGroupId || row.sourceId || "";
     if (!map.has(sourceId)) {
       map.set(sourceId, {
         sourceId,
-        label: reportSourceLabel(sourceId),
+        label: row.sourceLabel || reportSourceLabel(sourceId),
         rows: [],
         totalLogs: 0,
         totalHoursNum: 0,
@@ -368,11 +439,14 @@ function resolveWorklogProject(w, lookups) {
     meta?.project_name || meta?.short_name || meta?.name || (code !== String(rawProject) ? rawProject : "")
   ).trim();
   const sourceId = String(inferSourceId(w, meta) || getProjectSourceId(meta) || "");
+  const extras = [projectObj, w?.project_detail, w?.project_obj].filter(Boolean);
+  const reportGroupId = resolveReportGroupId(sourceId, meta, code, name, extras);
   return {
     code,
     name: name || code,
     sourceId,
-    sourceLabel: reportSourceLabel(sourceId),
+    reportGroupId,
+    sourceLabel: reportSourceLabel(reportGroupId || sourceId),
   };
 }
 
@@ -481,15 +555,17 @@ export function buildWeeklyTimeLogReport(data, dateRange, projectMetaList = []) 
       if (dayColumns.length && date && !dayColumns.includes(date)) return;
 
       const hrs = worklogHours(w);
-      const { code, name, sourceId } = resolveWorklogProject(w, lookups);
+      const { code, name, sourceId, reportGroupId, sourceLabel } = resolveWorklogProject(w, lookups);
+      const groupId = reportGroupId || sourceId || "";
 
-      const mapKey = `${sourceId.toLowerCase()}::${code.toLowerCase()}`;
+      const mapKey = `${groupId.toLowerCase()}::${code.toLowerCase()}`;
       if (!byProject.has(mapKey)) {
         byProject.set(mapKey, {
           code,
           name: name || code,
           sourceId,
-          sourceLabel: reportSourceLabel(sourceId),
+          reportGroupId: groupId,
+          sourceLabel: sourceLabel || reportSourceLabel(groupId),
           dailyLogs: Object.fromEntries(dayColumns.map((d) => [d, 0])),
           dailyHours: Object.fromEntries(dayColumns.map((d) => [d, 0])),
           totalLogs: 0,
@@ -533,7 +609,8 @@ export function buildWeeklyTimeLogReport(data, dateRange, projectMetaList = []) 
       code: p.code,
       name: p.name,
       sourceId: p.sourceId || "",
-      sourceLabel: p.sourceLabel || reportSourceLabel(p.sourceId),
+      reportGroupId: p.reportGroupId || p.sourceId || "",
+      sourceLabel: p.sourceLabel || reportSourceLabel(p.reportGroupId || p.sourceId),
       daily: { ...p.dailyLogs },
       totalLogs: p.totalLogs,
       totalHours: formatHoursHM(p.totalHours),
@@ -627,7 +704,8 @@ export function buildEmployeeHistoryReport(data, dateRange, projectMetaList = []
 
       const hrs = worklogHours(w);
       const proj = resolveWorklogProject(w, lookups);
-      const key = `${date}|${empCode.toLowerCase()}|${proj.sourceId}|${proj.code.toLowerCase()}`;
+      const groupId = proj.reportGroupId || proj.sourceId || "";
+      const key = `${date}|${empCode.toLowerCase()}|${groupId}|${proj.code.toLowerCase()}`;
       if (!agg.has(key)) {
         agg.set(key, {
           date,
@@ -636,6 +714,7 @@ export function buildEmployeeHistoryReport(data, dateRange, projectMetaList = []
           projectCode: proj.code,
           projectName: proj.name,
           sourceId: proj.sourceId,
+          reportGroupId: groupId,
           sourceLabel: proj.sourceLabel,
           hours: 0,
         });
@@ -643,7 +722,7 @@ export function buildEmployeeHistoryReport(data, dateRange, projectMetaList = []
       const row = agg.get(key);
       row.hours += hrs;
       employees.add(empCode || empName);
-      projects.add(`${proj.sourceId}::${proj.code}`);
+      projects.add(`${groupId}::${proj.code}`);
     });
   });
 
@@ -663,6 +742,7 @@ export function buildEmployeeHistoryReport(data, dateRange, projectMetaList = []
       projectCode: r.projectCode,
       projectName: r.projectName,
       sourceId: r.sourceId,
+      reportGroupId: r.reportGroupId || r.sourceId,
       sourceLabel: r.sourceLabel,
       totalHoursNum: r.hours,
       totalHours: formatHoursHM(r.hours),

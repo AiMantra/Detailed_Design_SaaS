@@ -293,12 +293,32 @@ export function filterTaskPlannerEmployees(employees = []) {
 }
 
 export function getDefaultProjectTypeFilter() {
-  if (canSeeAllCompanies()) return "all";
-  return isAimantraOnlyUser() ? "aimantra" : "all";
+  return "all";
 }
 
 export function canSeeSaptagonProjectTypes() {
   return isSaptagonSubCompanyUser();
+}
+
+/** Project Coordination is shared: Saptagon + Civilmantra (+ Aimantra) */
+export function canSeeProjectCoordination() {
+  return (
+    canSeeAllCompanies() ||
+    isSaptagonSubCompanyUser() ||
+    isAimantraSubCompanyUser() ||
+    isAimantraAllowedEmp() ||
+    !isAimantraOnlyUser()
+  );
+}
+
+/** @deprecated use canSeeProjectCoordination */
+export function canAimantraSeeProjectCoordination() {
+  return canSeeProjectCoordination();
+}
+
+export function isProjectCoordinationSource(projectOrSourceId) {
+  if (projectOrSourceId === "project coordination") return true;
+  return resolveSourceId(projectOrSourceId) === PROJECT_SOURCE_IDS.PROJECT_COORDINATION;
 }
 
 const SAPTAGON_FILTER_KEYS = new Set(["project coordination", "design", "lab saptagon"]);
@@ -310,14 +330,22 @@ const SAPTAGON_FORM_SOURCE_IDS = new Set([
 
 export function getVisibleProjectTypeFilterOptions() {
   if (isAimantraOnlyUser()) {
-    return PROJECT_TYPE_FILTER_OPTIONS.filter((o) => o.value === "aimantra");
+    return PROJECT_TYPE_FILTER_OPTIONS.filter(
+      (o) =>
+        o.value === "all" ||
+        o.value === "aimantra" ||
+        o.value === "project coordination"
+    );
   }
 
   if (isSaptagonSubCompanyUser()) {
     return PROJECT_TYPE_FILTER_OPTIONS;
   }
 
-  let options = PROJECT_TYPE_FILTER_OPTIONS.filter((o) => !SAPTAGON_FILTER_KEYS.has(o.value));
+  // Civilmantra: hide Design / Lab Saptagon, but keep Project Coordination shared
+  let options = PROJECT_TYPE_FILTER_OPTIONS.filter(
+    (o) => o.value !== "design" && o.value !== "lab saptagon"
+  );
   if (!canSeeAllCompanies() && !isAimantraAllowedEmp()) {
     options = options.filter((o) => o.value !== "aimantra");
   }
@@ -326,7 +354,11 @@ export function getVisibleProjectTypeFilterOptions() {
 
 export function getVisibleProjectTypeFormOptions() {
   if (isAimantraOnlyUser()) {
-    return PROJECT_TYPE_FORM_OPTIONS.filter((o) => o.value === PROJECT_SOURCE_IDS.AIMANTRA);
+    return PROJECT_TYPE_FORM_OPTIONS.filter(
+      (o) =>
+        o.value === PROJECT_SOURCE_IDS.AIMANTRA ||
+        o.value === PROJECT_SOURCE_IDS.PROJECT_COORDINATION
+    );
   }
 
   let options = PROJECT_TYPE_FORM_OPTIONS.filter((o) => !SAPTAGON_FORM_SOURCE_IDS.has(o.value));
@@ -334,14 +366,27 @@ export function getVisibleProjectTypeFormOptions() {
     options = options.filter((o) => o.value !== PROJECT_SOURCE_IDS.AIMANTRA);
   }
   if (canSeeSaptagonProjectTypes()) {
-    options = options.concat(PROJECT_TYPE_FORM_OPTIONS.filter((o) => SAPTAGON_FORM_SOURCE_IDS.has(o.value)));
+    options = options.concat(
+      PROJECT_TYPE_FORM_OPTIONS.filter((o) => SAPTAGON_FORM_SOURCE_IDS.has(o.value))
+    );
+  } else if (canSeeProjectCoordination()) {
+    // Civilmantra: can use Project Coordination, not Design / Lab Saptagon
+    options = options.concat(
+      PROJECT_TYPE_FORM_OPTIONS.filter((o) => o.value === PROJECT_SOURCE_IDS.PROJECT_COORDINATION)
+    );
   }
   return options;
 }
 
-/** API source_id for list fetches: Aimantra-only users are locked to Aimantra type */
+/** API source_id for list fetches: Aimantra-only users are locked to Aimantra type (except Project Coordination) */
 export function resolveListSourceId(filterProjectType) {
-  if (isAimantraOnlyUser()) return PROJECT_SOURCE_IDS.AIMANTRA;
+  if (isAimantraOnlyUser()) {
+    if (filterProjectType === "project coordination") {
+      return PROJECT_SOURCE_IDS.PROJECT_COORDINATION;
+    }
+    if (filterProjectType === "all") return "";
+    return PROJECT_SOURCE_IDS.AIMANTRA;
+  }
   return PROJECT_TYPE_SOURCE_IDS[filterProjectType] || "";
 }
 
@@ -359,14 +404,19 @@ function mergeProjectsByKey(lists) {
 export function applyUserProjectVisibility(projects = []) {
   if (canSeeAllCompanies()) return projects;
 
+  const allowPc = canSeeProjectCoordination();
+
   if (!isSaptagonSubCompanyUser()) {
-    projects = projects.filter((p) => !isSaptagonOnlyProjectType(p));
+    projects = projects.filter(
+      (p) => !isSaptagonOnlyProjectType(p) || (allowPc && isProjectCoordinationSource(p))
+    );
   }
 
   const allowAimantra = isAimantraAllowedEmp();
   const aimantraProjects = projects.filter(
     (p) => String(getProjectSourceId(p)) === PROJECT_SOURCE_IDS.AIMANTRA
   );
+  const pcProjects = projects.filter(isProjectCoordinationSource);
 
   if (isSaptagonSubCompanyUser()) {
     const hasCompanyMeta = projects.some((p) => getProjectCompanyIds(p).length > 0);
@@ -374,8 +424,8 @@ export function applyUserProjectVisibility(projects = []) {
     const bdProjects = projects.filter(
       (p) => String(getProjectSourceId(p)) === PROJECT_SOURCE_IDS.BD
     );
-    const withBd = mergeProjectsByKey([saptagon, bdProjects]);
-    return allowAimantra ? mergeProjectsByKey([withBd, aimantraProjects]) : withBd;
+    const withShared = mergeProjectsByKey([saptagon, bdProjects, pcProjects]);
+    return allowAimantra ? mergeProjectsByKey([withShared, aimantraProjects]) : withShared;
   }
 
   const hasSourceMeta = projects.some((p) => getProjectSourceId(p));
@@ -384,6 +434,9 @@ export function applyUserProjectVisibility(projects = []) {
     const sid = String(getProjectSourceId(p));
     if (sid === PROJECT_SOURCE_IDS.AIMANTRA) {
       return isAimantraOnlyUser() || allowAimantra;
+    }
+    if (sid === PROJECT_SOURCE_IDS.PROJECT_COORDINATION) {
+      return allowPc;
     }
     return !isAimantraOnlyUser();
   });

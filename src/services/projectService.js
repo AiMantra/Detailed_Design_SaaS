@@ -1,6 +1,6 @@
 
 import api from './api';
-import { PROJECT_TYPE_SOURCE_IDS, PROJECT_SOURCE_IDS, SAPTAGON_COMPANY_ID, canSeeAimantraProjects, canSeeAllCompanies, isAimantraOnlyUser, isAimantraAllowedEmp, isSaptagonOnlyUser, isSaptagonSubCompanyUser, applyUserProjectVisibility, getProjectSourceId } from '../constants/projectSources';
+import { PROJECT_TYPE_SOURCE_IDS, PROJECT_SOURCE_IDS, SAPTAGON_COMPANY_ID, canSeeAimantraProjects, canSeeAllCompanies, isAimantraOnlyUser, isAimantraAllowedEmp, isSaptagonOnlyUser, canSeeProjectCoordination, applyUserProjectVisibility, getProjectSourceId } from '../constants/projectSources';
 
 function withListScope(params = {}, { source_id } = {}) {
   if (canSeeAllCompanies()) params.all_companies = true;
@@ -9,8 +9,26 @@ function withListScope(params = {}, { source_id } = {}) {
     params.all_companies = true;
     return params;
   }
+  // Project Coordination is shared (Saptagon + Civilmantra) — paginated all_companies, no append dump
+  if (
+    canSeeProjectCoordination() &&
+    source_id === PROJECT_SOURCE_IDS.PROJECT_COORDINATION
+  ) {
+    params.all_companies = true;
+    return params;
+  }
   if (isSaptagonOnlyUser()) params.company_id = SAPTAGON_COMPANY_ID;
   return params;
+}
+
+/** Resolve list source: Aimantra users stay on Aimantra unless filtering Project Coordination. */
+function resolveLockedSource(source_id) {
+  if (!isAimantraOnlyUser()) return source_id;
+  if (source_id === PROJECT_SOURCE_IDS.PROJECT_COORDINATION) {
+    return PROJECT_SOURCE_IDS.PROJECT_COORDINATION;
+  }
+  if (!source_id) return "";
+  return PROJECT_SOURCE_IDS.AIMANTRA;
 }
 
 function mergeProjectLists(...lists) {
@@ -42,29 +60,10 @@ async function appendAimantraForAllowlist(list, source_id) {
   }
 }
 
-/** Saptagon employees also get BD projects (not locked to Saptagon company). */
-async function appendBdForSaptagon(list, source_id) {
-  if (!isSaptagonSubCompanyUser()) return list;
-  if (source_id && source_id !== PROJECT_SOURCE_IDS.BD) return list;
-  if (source_id === PROJECT_SOURCE_IDS.BD) return list;
-  const already = (list || []).some(
-    (p) => String(getProjectSourceId(p)) === PROJECT_SOURCE_IDS.BD
-  );
-  if (already) return list;
-  try {
-    const response = await api.get("/get-projects-lists/", {
-      params: { source_id: PROJECT_SOURCE_IDS.BD, all_companies: true },
-    });
-    const extra = Array.isArray(response.data) ? response.data : response.data?.results || [];
-    return mergeProjectLists(list, extra);
-  } catch {
-    return list;
-  }
-}
-
 async function appendExtraProjects(list, source_id) {
-  const withAimantra = await appendAimantraForAllowlist(list, source_id);
-  return appendBdForSaptagon(withAimantra, source_id);
+  // Do not append unbounded cross-company lists into All Types / page results — that freezes the UI.
+  // BD (Saptagon) and Project Coordination (Aimantra) load only via their type filter (paginated + all_companies).
+  return appendAimantraForAllowlist(list, source_id);
 }
 
 
@@ -103,7 +102,7 @@ export const projectService = {
 
   getProjectsListSimple: async ({ source_id } = {}) => {
     try {
-      const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
+      const lockedSource = resolveLockedSource(source_id);
       const params = withListScope({}, { source_id: lockedSource });
       if (lockedSource) params.source_id = lockedSource;
       const response = await api.get('/get-projects-lists/', { params });
@@ -118,15 +117,24 @@ export const projectService = {
   },
 
   getProjectsByTypeKey: async (typeKey) => {
-    if (isAimantraOnlyUser() && typeKey && typeKey !== "all" && typeKey !== "aimantra") {
+    if (
+      isAimantraOnlyUser() &&
+      typeKey &&
+      typeKey !== "all" &&
+      typeKey !== "aimantra" &&
+      typeKey !== "project coordination"
+    ) {
       return [];
     }
     if (!canSeeAimantraProjects() && typeKey === "aimantra") {
       return [];
     }
-    const source_id = isAimantraOnlyUser()
-      ? PROJECT_SOURCE_IDS.AIMANTRA
-      : PROJECT_TYPE_SOURCE_IDS[typeKey];
+    const source_id = resolveLockedSource(PROJECT_TYPE_SOURCE_IDS[typeKey] || "");
+    if (!source_id && typeKey && typeKey !== "all") {
+      return projectService.getProjectsListSimple({
+        source_id: PROJECT_TYPE_SOURCE_IDS[typeKey],
+      });
+    }
     if (!source_id) return projectService.getProjectsListSimple();
     try {
       const all = await projectService.getAllProjectsLessDetails(null, { source_id });
@@ -139,7 +147,7 @@ export const projectService = {
 
   getProjectsLessDetails: async (user, { page = 1, page_size = 10, source_id, project_code, short_name } = {}) => {
     try {
-      const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
+      const lockedSource = resolveLockedSource(source_id);
       const params = withListScope({ page, page_size }, { source_id: lockedSource });
       if (lockedSource) params.source_id = lockedSource;
       if (project_code) params.project_code = project_code;
@@ -164,7 +172,7 @@ export const projectService = {
   getAllProjectsLessDetails: async (user, { source_id, project_code, short_name } = {}) => {
     try {
       const page_size = 100;
-      const lockedSource = isAimantraOnlyUser() ? PROJECT_SOURCE_IDS.AIMANTRA : source_id;
+      const lockedSource = resolveLockedSource(source_id);
       const params = withListScope({ page: 1, page_size }, { source_id: lockedSource });
       if (lockedSource) params.source_id = lockedSource;
       if (project_code) params.project_code = project_code;

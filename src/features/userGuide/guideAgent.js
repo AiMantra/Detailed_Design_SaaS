@@ -556,7 +556,7 @@ export async function runAgent(user, intent) {
       "",
       "**All projects weekly report**",
       "→ Click the button, or type: weekly report last week",
-      "→ Split by type: Detail Design · DPR · HR (hrcivilmantra) · Aimantra",
+      "→ Split by type: Detail Design · DPR · DPR—FLS · HR Civilmantra · HR Saptagon · Aimantra",
       "→ One type only: dpr weekly report · aimantra last week · hrcivilmantra weekly report",
       "",
       "**Daily engagement sheet** (Excel-style)",
