@@ -80,6 +80,7 @@ import {
     hidesProjectWeightage,
     hidesProjectWorkType,
     skipsRequiredWorkType,
+    skipsRequiredWorkStage,
     isAimantraSubCompanyUser,
     isInternalProjectSource,
     hidesChainageQtyArea,
@@ -564,7 +565,7 @@ const TlProjectList = () => {
                 letter_number: timeLogData.letter_number || "",
                 status: 'WORKED',
 
-                stage: selectedTaskfortimelog.stage,
+                stage: selectedTaskfortimelog.stage || null,
                 
             })).unwrap();
             dispatch(showSnackbar({ message: 'Work hours saved successfully!', type: 'success' }));
@@ -863,6 +864,16 @@ const TlProjectList = () => {
                                 <div className="mb-5 p-3 bg-gray-50 rounded-xl border">
                                     <p className="font-medium text-gray-800">{selectedTaskfortimelog.subactivity_name}</p>
                                     <p className="text-sm text-gray-500">{selectedTaskfortimelog.project_name}</p>
+                                    {selectedTaskfortimelog.stage_name ? (
+                                        <p className="text-xs text-gray-400 mt-1">Stage: {selectedTaskfortimelog.stage_name}</p>
+                                    ) : skipsRequiredWorkStage(
+                                        expandedProjectDetails[selectedTaskfortimelog.project_id] ||
+                                        projectsOnly.find(
+                                            (p) => String(p.id || p.project_id) === String(selectedTaskfortimelog.project_id)
+                                        )
+                                    ) ? (
+                                        <p className="text-xs text-gray-400 mt-1">Stage optional (BD)</p>
+                                    ) : null}
                                 </div>
 
                                 {/* Date */}
@@ -933,8 +944,8 @@ const TlProjectList = () => {
                                 <div className="flex flex-wrap gap-2 mb-4">
                                     {[
                                         { label: "Full Day", start: "09:00", end: "18:00" },
-                                        { label: "Half Day", start: "09:00", end: "13:00" },
-                                        { label: "Evening", start: "14:00", end: "18:00" },
+                                        { label: "First Half", start: "09:00", end: "13:30" },
+                                        { label: "Second Half", start: "13:30", end: "18:00" },
                                     ].map((preset) => (
                                         <button
                                             key={preset.label}
@@ -3037,7 +3048,43 @@ const TlProjectList = () => {
                                                                                                                                                                     <td className="text-center align-middle border-r border-gray-100">{formatNumber(sub.covered_area)}</td>
                                                                                                                                                                     </>
                                                                                                                                                                     )}
-                                                                                                                                                                    <td colSpan="9" className="text-center text-gray-400 py-4 italic">No work stages found for this sub-activity</td>
+                                                                                                                                                                    {skipsRequiredWorkStage(projectData || project) ? (
+                                                                                                                                                                        <>
+                                                                                                                                                                            <td className="text-center text-gray-400 align-middle">—</td>
+                                                                                                                                                                            <td className="text-center text-gray-400 align-middle">—</td>
+                                                                                                                                                                            <td className="text-center align-middle px-2 py-2 border-l border-gray-100">
+                                                                                                                                                                                <button
+                                                                                                                                                                                    className="text-xs px-2 py-1 bg-blue-100 text-blue-600 rounded-full hover:bg-blue-200 inline-flex items-center gap-1"
+                                                                                                                                                                                    onClick={(e) => {
+                                                                                                                                                                                        e.stopPropagation();
+                                                                                                                                                                                        setSelectedTaskfortimelog({
+                                                                                                                                                                                            id: sub.id,
+                                                                                                                                                                                            stage: "",
+                                                                                                                                                                                            project_id: projectId,
+                                                                                                                                                                                            subactivity_name: sub.subactivity_name,
+                                                                                                                                                                                            stage_name: "",
+                                                                                                                                                                                            project_name: project.short_name || project.project_name,
+                                                                                                                                                                                            stage_work_types: expandedProjectDetails[projectId]?.sector_detail?.stage_work_types || [],
+                                                                                                                                                                                        });
+                                                                                                                                                                                        setTimeLogData({
+                                                                                                                                                                                            date: new Date().toISOString().split("T")[0],
+                                                                                                                                                                                            startTime: "",
+                                                                                                                                                                                            endTime: "",
+                                                                                                                                                                                            description: "",
+                                                                                                                                                                                            work_type: "",
+                                                                                                                                                                                            letter_number: "",
+                                                                                                                                                                                        });
+                                                                                                                                                                                        setShowTimeLogModal(true);
+                                                                                                                                                                                    }}
+                                                                                                                                                                                >
+                                                                                                                                                                                    <PlusCircle size={14} />
+                                                                                                                                                                                    Work Log
+                                                                                                                                                                                </button>
+                                                                                                                                                                            </td>
+                                                                                                                                                                        </>
+                                                                                                                                                                    ) : (
+                                                                                                                                                                        <td colSpan="9" className="text-center text-gray-400 py-4 italic">No work stages found for this sub-activity</td>
+                                                                                                                                                                    )}
                                                                                                                                                                 </tr>
                                                                                                                                                             )}
 

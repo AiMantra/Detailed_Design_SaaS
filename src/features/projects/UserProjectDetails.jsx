@@ -520,8 +520,8 @@ const UserProjectDetails = () => {
               <div className="flex flex-wrap gap-2 mb-4">
                 {[
                   { label: "Full Day", start: "09:00", end: "18:00" },
-                  { label: "Half Day", start: "09:00", end: "13:00" },
-                  { label: "Evening", start: "14:00", end: "18:00" },
+                  { label: "First Half", start: "09:00", end: "13:30" },
+                  { label: "Second Half", start: "13:30", end: "18:00" },
                 ].map((preset) => (
                   <button
                     key={preset.label}

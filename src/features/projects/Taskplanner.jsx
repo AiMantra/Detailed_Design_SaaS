@@ -1,6 +1,6 @@
 
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -76,26 +76,27 @@ const TruncatedLabel = ({ text, empty = "—", className = "", limit = 40 }) => 
     );
 };
 
-const DescriptionNote = ({ text, className = "text-xs text-gray-600" }) => {
+const DescriptionNote = ({ text, className = "text-xs text-gray-600", limit = 40 }) => {
     const [open, setOpen] = useState(false);
     const body = String(text || "").trim();
-    const { preview, truncated } = previewChars(body);
+    const { preview, truncated } = previewChars(body, limit);
 
     return (
         <>
-            <div className="flex items-start gap-2 min-w-0">
+            <div className="flex items-start gap-1.5 min-w-0 w-full">
                 <button
                     type="button"
                     onClick={() => setOpen(true)}
                     className="shrink-0 mt-0.5 text-gray-400 hover:text-blue-600"
-                    title="View full description"
+                    title="View full note"
                 >
                     <FileText size={14} />
                 </button>
                 <button
                     type="button"
                     onClick={() => setOpen(true)}
-                    className={`${className} text-left whitespace-normal break-words max-w-[240px] ${truncated ? "cursor-pointer hover:text-blue-600" : ""}`}
+                    className={`${className} text-left whitespace-normal break-words min-w-0 flex-1 ${truncated ? "cursor-pointer hover:text-blue-600" : ""}`}
+                    title={truncated ? body : undefined}
                 >
                     {preview}
                 </button>
@@ -199,7 +200,7 @@ const STATUS = {
         dot: "bg-red-400",
     },
     extra: {
-        label: "Unplanned Work",
+        label: "Unplanned",
         icon: <Sparkles size={13} />,
         badge: "bg-purple-50 text-purple-700 border-purple-200",
         rowHover: "hover:bg-purple-50/30",
@@ -280,34 +281,37 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                     {counts.completed > 0 && (
-                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                            <CheckCircle2 size={11} /> {counts.completed}
-                        </span>
+                        <div className="flex flex-col items-center justify-center min-w-[3.5rem]">
+                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-max">
+                                <CheckCircle2 size={11} /> {counts.completed}
+                            </span>
+                            <span className="text-[10px] text-gray-500 font-medium mt-0.5 leading-none">Completed</span>
+                        </div>
                     )}
 
                     {counts.pending > 0 && (
-                        <div className="flex flex-col items-center justify-center">
+                        <div className="flex flex-col items-center justify-center min-w-[3.5rem]">
                             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1 w-max">
                                 <CircleDashed size={11} /> {counts.pending}
                             </span>
-                            <span className="text-[10px] text-gray-500 font-medium mt-0.5">Pending</span>
+                            <span className="text-[10px] text-gray-500 font-medium mt-0.5 leading-none">Pending</span>
                         </div>
                     )}
 
                     {counts.extra > 0 && (
-                        <div className="flex flex-col items-center justify-center">
+                        <div className="flex flex-col items-center justify-center min-w-[3.5rem]">
                             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200 flex items-center gap-1 w-max">
                                 <Sparkles size={11} /> {counts.extra}
                             </span>
-                            <span className="text-[10px] text-gray-500 font-medium mt-0.5">Unplanned</span>
+                            <span className="text-[10px] text-gray-500 font-medium mt-0.5 leading-none">Unplanned</span>
                         </div>
                     )}
 
                     {collapsed
-                        ? <ChevronRight size={18} className="text-gray-400 ml-1" />
-                        : <ChevronDown size={18} className="text-gray-400 ml-1" />}
+                        ? <ChevronRight size={18} className="text-gray-400 ml-1 shrink-0" />
+                        : <ChevronDown size={18} className="text-gray-400 ml-1 shrink-0" />}
                 </div>
             </button>
 
@@ -324,12 +328,12 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                             <table className="w-full text-left border-collapse table-fixed">
                                 <thead>
                                     <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
-                                        <th className="px-4 py-3 font-medium w-8" />
-                                        <th className="px-4 py-3 font-medium w-[18%]">Project</th>
-                                        <th className="px-4 py-3 font-medium w-[18%]">Activity / Subactivity</th>
-                                        <th className="px-4 py-3 font-medium w-[28%]">Planned</th>
-                                        <th className="px-4 py-3 font-medium w-[22%]">Actual log</th>
-                                        <th className="px-4 py-3 font-medium text-center w-[12%]">Status</th>
+                                        <th className="px-3 py-3 font-medium w-8" />
+                                        <th className="px-3 py-3 font-medium w-[20%]">Project</th>
+                                        <th className="px-3 py-3 font-medium w-[18%]">Activity / Subactivity</th>
+                                        <th className="px-3 py-3 font-medium w-[20%]">Planned</th>
+                                        <th className="px-3 py-3 font-medium w-[26%]">Actual log</th>
+                                        <th className="px-3 py-3 font-medium text-center w-[14%]">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -337,152 +341,135 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                                         const cfg = STATUS[row.type];
                                         const p = row.planner;
                                         const w = row.worklog;
+                                        const isExtra = row.type === "extra";
 
                                         return (
-                                            <tr key={idx} className={`transition-colors ${cfg?.rowHover}`}>
+                                            <tr
+                                                key={idx}
+                                                className={`transition-colors ${cfg?.rowHover} ${isExtra ? "bg-purple-50/20" : ""}`}
+                                            >
                                                 {/* Status dot */}
-                                                <td className="pl-5 pr-2 py-4">
-                                                    <span className={`inline-block w-2 h-2 rounded-full ${cfg?.dot}`} />
+                                                <td className="pl-4 pr-1 py-4 align-top">
+                                                    <span className={`mt-1.5 inline-block w-2 h-2 rounded-full ${cfg?.dot}`} />
                                                 </td>
 
                                                 {/* Project */}
-                                                <td className="px-4 py-4">
-                                                    <div className="flex items-center gap-1.5 min-w-0">
-                                                        <Briefcase size={13} className="text-gray-400 shrink-0" />
-                                                        <TruncatedLabel
-                                                            className="font-mono bg-gray-100 px-2 py-0.5 rounded text-xs text-gray-700"
-                                                            text={p?.project_name || w?.project_name}
-                                                        />
+                                                <td className="px-3 py-4 align-top">
+                                                    <div className="flex items-start gap-2 min-w-0">
+                                                        <div className="mt-0.5 p-1.5 bg-gray-100 rounded-md shrink-0">
+                                                            <Briefcase size={13} className="text-gray-500" />
+                                                        </div>
+                                                        <div className="min-w-0 flex-1">
+                                                            <TruncatedLabel
+                                                                className="text-sm font-semibold text-gray-700"
+                                                                text={p?.project_name || w?.project_name}
+                                                                empty="Unnamed project"
+                                                                limit={36}
+                                                            />
+                                                            {(p?.project_code || w?.project_code) && (
+                                                                <p className="text-[11px] text-gray-500 font-mono mt-0.5 truncate">
+                                                                    {p?.project_code || w?.project_code}
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                    <p className="text-xs text-gray-400 mt-0.5 pl-5 truncate">
-                                                        {p?.project_code || w?.project_code || ""}
-                                                    </p>
                                                 </td>
 
                                                 {/* Activity / Subactivity */}
-                                                <td className="px-4 py-4">
-                                                    <p className="text-sm font-medium text-gray-700">
+                                                <td className="px-3 py-4 align-top">
+                                                    <div className="min-w-0">
                                                         <TruncatedLabel
-                                                            className="text-sm font-medium text-gray-700"
+                                                            className="text-sm font-semibold text-gray-700"
                                                             text={p?.activity_name || w?.activity_name}
+                                                            empty="—"
+                                                            limit={32}
                                                         />
-                                                    </p>
-                                                    <p className="text-xs text-gray-400 mt-0.5 flex items-start gap-1 min-w-0">
-                                                        <AlignLeft size={11} className="shrink-0 mt-0.5" />
-                                                        <TruncatedLabel
-                                                            text={p?.subactivity_name || w?.subactivity_name}
-                                                        />
-                                                    </p>
+                                                        <p className="text-[11px] text-gray-500 mt-0.5 flex items-start gap-1 min-w-0">
+                                                            <AlignLeft size={11} className="shrink-0 mt-0.5" />
+                                                            <TruncatedLabel
+                                                                className="text-[11px] text-gray-500"
+                                                                text={p?.subactivity_name || w?.subactivity_name}
+                                                                limit={32}
+                                                            />
+                                                        </p>
+                                                    </div>
                                                 </td>
 
                                                 {/* Planned time */}
-                                                <td className="px-4 py-4 align-top">
+                                                <td className="px-3 py-4 align-top">
                                                     {p ? (
-                                                        <div className="space-y-1">
-                                                            <div className="flex items-center gap-1.5 text-xs text-gray-600">
-                                                                <Clock size={12} className="text-indigo-400" />
-                                                                {/* <span>
-                                                                    {(() => {
-                                                                        const utcDate = new Date(p.start_time);
-                                                                        const hours = utcDate.getUTCHours();
-                                                                        const minutes = utcDate.getUTCMinutes();
-                                                                        const ampm = hours >= 12 ? 'PM' : 'AM';
-                                                                        const displayHours = hours % 12 || 12;
-                                                                        return `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`;
-                                                                    })()}
-                                                                </span>
-                                                                <span>
-                                                                    to {(() => {
-                                                                        const utcDate = new Date(p.end_time);
-                                                                        const hours = utcDate.getUTCHours();
-                                                                        const minutes = utcDate.getUTCMinutes();
-                                                                        const ampm = hours >= 12 ? 'PM' : 'AM';
-                                                                        const displayHours = hours % 12 || 12;
-                                                                        return `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`;
-                                                                    })()}
-                                                                </span> */}
-
+                                                        <div className="space-y-1.5 min-w-0">
+                                                            <div className="flex items-center gap-1.5 text-xs text-gray-600 flex-wrap">
+                                                                <Clock size={12} className="text-indigo-400 shrink-0" />
                                                                 <span>
                                                                     {new Date(p.start_time).toLocaleTimeString(undefined, {
-                                                                        timeZone: 'UTC',
-                                                                        hour: 'numeric',
-                                                                        minute: '2-digit',
-                                                                        hour12: true
+                                                                        timeZone: "UTC",
+                                                                        hour: "numeric",
+                                                                        minute: "2-digit",
+                                                                        hour12: true,
                                                                     })}
-                                                                </span>
-                                                                <span>
-                                                                    {' to '}
+                                                                    {" – "}
                                                                     {new Date(p.end_time).toLocaleTimeString(undefined, {
-                                                                        timeZone: 'UTC',
-                                                                        hour: 'numeric',
-                                                                        minute: '2-digit',
-                                                                        hour12: true
+                                                                        timeZone: "UTC",
+                                                                        hour: "numeric",
+                                                                        minute: "2-digit",
+                                                                        hour12: true,
                                                                     })}
                                                                 </span>
-
-
-
-                                                                {/* <span>
-                                                                    {(() => {
-                                                                        const utcDate = new Date(w?.start_time);
-                                                                        const hours = utcDate.getUTCHours();
-                                                                        const minutes = utcDate.getUTCMinutes();
-                                                                        const ampm = hours >= 12 ? 'PM' : 'AM';
-                                                                        const displayHours = hours % 12 || 12;
-                                                                        return `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`;
-                                                                    })()}
-                                                                </span>
-                                                                <span>
-                                                                    to {(() => {
-                                                                        const utcDate = new Date(w?.end_time);
-                                                                        const hours = utcDate.getUTCHours();
-                                                                        const minutes = utcDate.getUTCMinutes();
-                                                                        const ampm = hours >= 12 ? 'PM' : 'AM';
-                                                                        const displayHours = hours % 12 || 12;
-                                                                        return `${displayHours}:${minutes.toString().padStart(2, '0')} ${ampm}`;
-                                                                    })()}
-                                                                </span> */}
-
                                                             </div>
                                                             <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                                                                <Hourglass size={11} className="text-purple-400" />
+                                                                <Hourglass size={11} className="text-purple-400 shrink-0" />
                                                                 {p.duration || "—"}
                                                             </div>
-                                                            <DescriptionNote text={p.note} />
+                                                            <DescriptionNote text={p.note} limit={48} />
                                                         </div>
                                                     ) : (
-                                                        <span className="text-xs text-gray-300 italic">Not planned</span>
+                                                        <span className="inline-flex text-xs text-gray-400 italic bg-gray-50 border border-gray-100 rounded-lg px-2 py-1">
+                                                            Not planned
+                                                        </span>
                                                     )}
                                                 </td>
 
                                                 {/* Actual worklog */}
-                                                <td className="px-4 py-4 align-top">
+                                                <td className="px-3 py-4 align-top">
                                                     {w ? (
-                                                        <div className="space-y-1">
-                                                            {/* <div className="flex items-center gap-1.5 text-xs text-gray-600">
-                                                                <Clock size={12} className="text-teal-400" />
-                                                                {formatTime(w.start_time)} – {formatTime(w.end_time)}
-                                                            </div> */}
-                                                            <div className="flex items-center gap-1.5 text-xs text-gray-600">
-                                                                <Clock size={12} className="text-teal-400" />
-                                                                {new Date(w.start_time).toLocaleTimeString(undefined, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true })}
-                                                                {' – '}
-                                                                {new Date(w.end_time).toLocaleTimeString(undefined, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true })}
+                                                        <div className="space-y-1.5 min-w-0">
+                                                            <div className="flex items-center gap-1.5 text-xs text-gray-600 flex-wrap">
+                                                                <Clock size={12} className="text-teal-400 shrink-0" />
+                                                                <span>
+                                                                    {new Date(w.start_time).toLocaleTimeString(undefined, {
+                                                                        timeZone: "UTC",
+                                                                        hour: "numeric",
+                                                                        minute: "2-digit",
+                                                                        hour12: true,
+                                                                    })}
+                                                                    {" – "}
+                                                                    {new Date(w.end_time).toLocaleTimeString(undefined, {
+                                                                        timeZone: "UTC",
+                                                                        hour: "numeric",
+                                                                        minute: "2-digit",
+                                                                        hour12: true,
+                                                                    })}
+                                                                </span>
                                                             </div>
                                                             <div className="flex items-center gap-1.5 text-xs text-gray-500">
-                                                                <Hourglass size={11} className="text-teal-400" />
+                                                                <Hourglass size={11} className="text-teal-400 shrink-0" />
                                                                 {w.duration || "—"}
                                                             </div>
-                                                            <DescriptionNote text={w.note} />
+                                                            <DescriptionNote text={w.note} limit={56} />
                                                         </div>
                                                     ) : (
-                                                        <span className="text-xs text-gray-300 italic">No log</span>
+                                                        <span className="inline-flex text-xs text-gray-400 italic bg-gray-50 border border-gray-100 rounded-lg px-2 py-1">
+                                                            No log
+                                                        </span>
                                                     )}
                                                 </td>
 
                                                 {/* Status badge */}
-                                                <td className="px-4 py-4 text-center">
-                                                    <span className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border w-max mx-auto ${cfg?.badge}`}>
+                                                <td className="px-3 py-4 text-center align-top">
+                                                    <span
+                                                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center justify-center gap-1 border whitespace-nowrap ${cfg?.badge}`}
+                                                    >
                                                         {cfg?.icon}
                                                         {cfg?.label}
                                                     </span>
@@ -735,6 +722,7 @@ const TaskPlanner = () => {
     const [endDate, setEndDate] = useState("");
     const [showMultiLog, setShowMultiLog] = useState(false);
     const [updateModalData, setUpdateModalData] = useState({ isOpen: false, date: "", tasks: [] });
+    const fetchGenRef = useRef(0);
 
     // ── Tabs ──────────────────────────────────────────────────────────────────
     const availableTabs = useMemo(() => {
@@ -750,6 +738,7 @@ const TaskPlanner = () => {
 
     // ── Load data ─────────────────────────────────────────────────────────────
     useEffect(() => {
+        const gen = ++fetchGenRef.current;
         const load = async () => {
             setRefreshing(true);
             try {
@@ -759,31 +748,76 @@ const TaskPlanner = () => {
                 ]);
             } catch (e) {
             } finally {
-                setRefreshing(false);
+                if (gen === fetchGenRef.current) setRefreshing(false);
             }
         };
         load();
     }, [dispatch, user, activeTab, startDate]);
 
-    const reloadPlanners = async ({ showSpinner = false, date } = {}) => {
+    const reloadPlanners = async ({ showSpinner = false, date, retries = 0 } = {}) => {
         const fetchDate = date || startDate || getTodayStr();
+        const gen = ++fetchGenRef.current;
         if (showSpinner) setRefreshing(true);
         try {
-            const load = () => dispatch(fetchTaskPlanners({ user, activeTab, date: fetchDate })).unwrap();
-            let result = await load();
-            if (!(result?.planners || []).length) {
-                await new Promise((resolve) => setTimeout(resolve, 700));
-                result = await load();
+            let result = await dispatch(
+                fetchTaskPlanners({ user, activeTab, date: fetchDate })
+            ).unwrap();
+
+            // Report API can lag right after POST/PUT — retry until data appears
+            for (let i = 0; i < retries; i++) {
+                if ((result?.planners || []).length > 0) break;
+                await new Promise((resolve) => setTimeout(resolve, 500));
+                if (gen !== fetchGenRef.current) return result;
+                result = await dispatch(
+                    fetchTaskPlanners({ user, activeTab, date: fetchDate })
+                ).unwrap();
             }
             return result;
         } catch (e) {
         } finally {
-            if (showSpinner) setRefreshing(false);
+            if (showSpinner && gen === fetchGenRef.current) setRefreshing(false);
         }
     };
 
     const handleRefresh = async () => {
-        await reloadPlanners({ showSpinner: true });
+        setSearchTerm("");
+        setStartDate("");
+        setEndDate("");
+        await reloadPlanners({ showSpinner: true, date: getTodayStr() });
+    };
+
+    const reloadAfterSave = async (date) => {
+        const fetchDate = date || startDate || getTodayStr();
+        const gen = ++fetchGenRef.current;
+        setRefreshing(true);
+        try {
+            // Let the write commit, then always hit GET (and retry if still empty)
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            if (gen !== fetchGenRef.current) return;
+
+            let result = await dispatch(
+                fetchTaskPlanners({ user, activeTab, date: fetchDate })
+            ).unwrap();
+
+            await new Promise((resolve) => setTimeout(resolve, 500));
+            if (gen !== fetchGenRef.current) return result;
+
+            result = await dispatch(
+                fetchTaskPlanners({ user, activeTab, date: fetchDate })
+            ).unwrap();
+
+            for (let i = 0; i < 3 && !(result?.planners || []).length; i++) {
+                await new Promise((resolve) => setTimeout(resolve, 600));
+                if (gen !== fetchGenRef.current) return result;
+                result = await dispatch(
+                    fetchTaskPlanners({ user, activeTab, date: fetchDate })
+                ).unwrap();
+            }
+            return result;
+        } catch (e) {
+        } finally {
+            if (gen === fetchGenRef.current) setRefreshing(false);
+        }
     };
 
     // ── My Tasks: filter + group by date ──────────────────────────────────────
@@ -1054,13 +1088,10 @@ const TaskPlanner = () => {
                 onClose={() => setShowMultiLog(false)}
                 projects={visibleProjects}
                 onSave={async (date, rows) => {
-                    try {
-                        const payload = rows.map((r) => ({ ...r, date, status: r.status || "WORKED" }));
-                        await dispatch(saveDailyWorkplan(payload)).unwrap();
-                        setShowMultiLog(false);
-                        await reloadPlanners({ date });
-                    } catch (e) {
-                    }
+                    const payload = rows.map((r) => ({ ...r, date, status: r.status || "WORKED" }));
+                    await dispatch(saveDailyWorkplan(payload)).unwrap();
+                    setShowMultiLog(false);
+                    await reloadAfterSave(date);
                 }}
             />
 
@@ -1071,20 +1102,16 @@ const TaskPlanner = () => {
                 isEdit={isEdit}
                 initialData={updateModalData}
                 onSave={async (date, rows) => {
-                    try {
-                        const payload = rows.map((r) => ({ ...r, date, status: r.status || "WORKED" }));
-                        await dispatch(updateDailyWorkplan(payload)).unwrap();
-                        await reloadPlanners({ date });
-                    } catch (e) {
-                    }
+                    const payload = rows.map((r) => ({ ...r, date, status: r.status || "WORKED" }));
+                    await dispatch(updateDailyWorkplan(payload)).unwrap();
+                    setUpdateModalData((prev) => ({ ...prev, isOpen: false }));
+                    await reloadAfterSave(date);
                 }}
                 onSaveWorklog={async (date, rows) => {
-                    try {
-                        const payload = rows.map((r) => ({ ...r, date, status: r.status || "WORKED" }));
-                        await dispatch(saveDailyWorkLogBulk(payload)).unwrap();
-                        await reloadPlanners({ date });
-                    } catch (e) {
-                    }
+                    const payload = rows.map((r) => ({ ...r, date, status: r.status || "WORKED" }));
+                    await dispatch(saveDailyWorkLogBulk(payload)).unwrap();
+                    setUpdateModalData((prev) => ({ ...prev, isOpen: false }));
+                    await reloadAfterSave(date);
                 }}
             />
         </motion.div>

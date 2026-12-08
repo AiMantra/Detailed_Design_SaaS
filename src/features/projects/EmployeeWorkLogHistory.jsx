@@ -3,9 +3,9 @@ import React, { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDispatch, useSelector } from "react-redux";
 import {
-  Search, Calendar, Clock, FileText, FolderOpen, RefreshCw,
+  Search, Calendar, Clock, FileText, FolderOpen, RefreshCw, X,
   Briefcase, AlignLeft, ChevronDown, ChevronRight, User,
-  CheckCircle2, CircleDashed, Hourglass, X
+  CheckCircle2, CircleDashed, Hourglass
 } from "lucide-react";
 
 import LoadingModal from "../../components/modals/LoadingModal";
@@ -444,6 +444,20 @@ const EmployeeWorklogHistory = () => {
                 className="appearance-none pl-10 pr-4 py-3.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm text-gray-600 min-w-[150px]" />
               <Calendar className="absolute left-3 top-4 text-gray-400 pointer-events-none" size={16} />
             </div>
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDate("");
+                  setEndDate("");
+                }}
+                title="Clear date filter"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-3.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50 hover:text-gray-900"
+              >
+                <X size={16} />
+                Clear
+              </button>
+            )}
           </div>
 
         </div>

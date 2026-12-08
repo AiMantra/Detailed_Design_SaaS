@@ -1,7 +1,9 @@
 import api from './api';
-import { canSeeAllCompanies } from '../constants/projectSources';
-// Note: Adjust this import path to match exactly where your 
-// api instance is located in your project.
+import {
+    canSeeAllCompanies,
+    isAimantraSubCompanyUser,
+    withAimantraSubCompanyParams,
+} from '../constants/projectSources';
 
 export const employeeWorklogHistoryService = {
     getEmployeeWorklogs: async (filters = {}) => {
@@ -19,7 +21,14 @@ export const employeeWorklogHistoryService = {
             if (filters.end_date) {
                 queryParams.append('end_date', filters.end_date);
             }
-            if (filters.all_companies || canSeeAllCompanies()) {
+
+            // Aimantra: sub_company_id only — never all_companies
+            if (isAimantraSubCompanyUser()) {
+                const scoped = withAimantraSubCompanyParams({});
+                if (scoped.sub_company_id) {
+                    queryParams.append('sub_company_id', scoped.sub_company_id);
+                }
+            } else if (filters.all_companies || canSeeAllCompanies()) {
                 queryParams.append('all_companies', 'true');
             }
 
@@ -29,7 +38,7 @@ export const employeeWorklogHistoryService = {
             }
 
             const response = await api.get(url);
-            
+
             return response.data;
 
         } catch (error) {

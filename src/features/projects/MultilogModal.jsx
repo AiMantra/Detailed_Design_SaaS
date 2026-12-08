@@ -16,6 +16,7 @@ import {
     resolveProjectsForType,
     hidesProjectWorkType,
     skipsRequiredWorkType,
+    skipsRequiredWorkStage,
     isAimantraSubCompanyUser,
     isSaptagonOnlyUser,
     showsWorklogLetterNumber,
@@ -30,14 +31,21 @@ import { isHrProject, mergeHrIntoProjects } from "../hr/hrUtils";
 import { KraShortcut, ProjectKindBadge } from "../hr/hrUi";
 const TIME_PRESETS = [
     { label: "Full Day", start: "09:00", end: "18:00" },
-    { label: "Half Day", start: "09:00", end: "13:00" },
-    { label: "Afternoon", start: "14:00", end: "18:00" },
+    { label: "First Half", start: "09:00", end: "13:30" },
+    { label: "Second Half", start: "13:30", end: "18:00" },
 ];
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
-const todayStr = () => new Date().toISOString().split("T")[0];
-const yesterdayStr = () => new Date(Date.now() - 86400000).toISOString().split("T")[0];
+const pad2 = (n) => String(n).padStart(2, "0");
+const toLocalYmd = (d) =>
+    `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const todayStr = () => toLocalYmd(new Date());
+const yesterdayStr = () => {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    return toLocalYmd(d);
+};
 
 const calcHours = (start, end) => {
     if (!start || !end) return 0;
@@ -46,6 +54,10 @@ const calcHours = (start, end) => {
     const mins = (eh * 60 + em) - (sh * 60 + sm);
     return mins > 0 ? mins / 60 : 0;
 };
+
+/** True when ranges overlap; touching endpoints (e.g. 13:30–18:00 next to 09:00–13:30) is allowed. */
+const timesOverlap = (aStart, aEnd, bStart, bEnd) =>
+    Boolean(aStart && aEnd && bStart && bEnd && aStart < bEnd && aEnd > bStart);
 
 const formatHrs = (h) => (h > 0 ? `${h.toFixed(2)} hrs` : "—");
 
@@ -360,6 +372,7 @@ const MultiWorkLogModal = ({ isOpen, onClose, onSave, projects = [], defaultDate
     const [rows, setRows] = useState([emptyRow()]);
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState({});
+    const errorsVisibleRef = useRef(false);
 
     const [openDropdowns, setOpenDropdowns] = useState({});
     const isAnyDropdownOpen = Object.values(openDropdowns).some(Boolean);
@@ -423,6 +436,7 @@ const MultiWorkLogModal = ({ isOpen, onClose, onSave, projects = [], defaultDate
             setDate(defaultDate || todayStr());
             setRows([emptyRow()]);
             setErrors({});
+            errorsVisibleRef.current = false;
         }
     }, [isOpen, defaultDate]);
 
@@ -573,14 +587,19 @@ const MultiWorkLogModal = ({ isOpen, onClose, onSave, projects = [], defaultDate
 
     // ── validation ─────────────────────────────────────────────────────────────
 
-    const validate = () => {
+    const buildErrors = useCallback(() => {
         const errs = {};
 
         rows.forEach((r) => {
             if (!r.projectId) errs[`${r._id}.projectId`] = true;
             if (!r.activityId) errs[`${r._id}.activityId`] = true;
             if (!r.subActivityId) errs[`${r._id}.subActivityId`] = true;
-            if (!rowIsHr(r) && !r.stageId) errs[`${r._id}.stageId`] = true;
+            const skipStage =
+                rowIsHr(r) ||
+                skipsRequiredWorkStage(r.projectType) ||
+                skipsRequiredWorkStage(projectChoices.find((p) => String(p.id || p.project_id) === String(r.projectId))) ||
+                skipsRequiredWorkStage(detailFor(r.projectId));
+            if (!skipStage && !r.stageId) errs[`${r._id}.stageId`] = true;
             if (!r.startTime) errs[`${r._id}.startTime`] = true;
             if (!r.endTime) errs[`${r._id}.endTime`] = true;
 
@@ -598,32 +617,71 @@ const MultiWorkLogModal = ({ isOpen, onClose, onSave, projects = [], defaultDate
                 skipsRequiredWorkType(projectChoices.find((p) => String(p.id || p.project_id) === String(r.projectId))) ||
                 skipsRequiredWorkType(detailFor(r.projectId));
             if (!skipWorkType && !r.workType) errs[`${r._id}.workType`] = true;
+            if (!String(r.note || "").trim()) errs[`${r._id}.note`] = true;
         });
 
         const today = todayStr();
         const yesterday = yesterdayStr();
 
         if (!date) {
-            errs["date"] = "Date is required";
+            errs.date = "Date is required";
         } else if (date > today) {
-            errs["date"] = "Future date is not allowed";
+            errs.date = "Future date is not allowed";
         } else if (date < yesterday) {
-            errs["date"] = "Only yesterday or today allowed";
+            errs.date = "Only yesterday or today allowed";
         }
 
-        // ✅ Total hours validation
         const totalWorkedHours = rows.reduce(
             (sum, r) => sum + calcHours(r.startTime, r.endTime),
             0
         );
 
         if (totalWorkedHours > 9) {
-            errs["totalHours"] =
+            errs.totalHours =
                 `Total work hours (${totalWorkedHours.toFixed(2)} hrs) cannot exceed 9 hrs`;
         }
 
-        setErrors(errs);
+        for (let i = 0; i < rows.length; i++) {
+            for (let j = i + 1; j < rows.length; j++) {
+                const a = rows[i];
+                const b = rows[j];
+                if (timesOverlap(a.startTime, a.endTime, b.startTime, b.endTime)) {
+                    errs[`${a._id}.startTime`] = true;
+                    errs[`${a._id}.endTime`] = true;
+                    errs[`${b._id}.startTime`] = true;
+                    errs[`${b._id}.endTime`] = true;
+                    errs.overlap =
+                        "Task times cannot overlap. Each log needs a different time range.";
+                }
+                if (
+                    a.projectId &&
+                    b.projectId &&
+                    a.subActivityId &&
+                    b.subActivityId &&
+                    String(a.projectId) === String(b.projectId) &&
+                    String(a.subActivityId) === String(b.subActivityId)
+                ) {
+                    errs[`${a._id}.subActivityId`] = true;
+                    errs[`${b._id}.subActivityId`] = true;
+                    errs.duplicateSubActivity =
+                        "Duplicate sub-activities cannot be selected for the same project";
+                }
+            }
+        }
 
+        return errs;
+    }, [rows, date, projectChoices, detailCache]);
+
+    // Clear / refresh errors as soon as the user fixes fields
+    useEffect(() => {
+        if (!isOpen || !errorsVisibleRef.current) return;
+        setErrors(buildErrors());
+    }, [isOpen, buildErrors]);
+
+    const validate = () => {
+        errorsVisibleRef.current = true;
+        const errs = buildErrors();
+        setErrors(errs);
         return Object.keys(errs).length === 0;
     };
     const handleSave = async () => {
@@ -780,7 +838,7 @@ const MultiWorkLogModal = ({ isOpen, onClose, onSave, projects = [], defaultDate
                                         <th className="px-2 pb-1 text-left min-w-[170px]">Project <span className="text-red-400">*</span></th>
                                         <th className="px-2 pb-1 text-left min-w-[140px]">Activity <span className="text-red-400">*</span></th>
                                         <th className="px-2 pb-1 text-left min-w-[160px]">Sub-Activity <span className="text-red-400">*</span></th>
-                                        <th className="px-2 pb-1 text-left min-w-[150px]">Work Stage <span className="text-red-400">*</span></th>
+                                        <th className="px-2 pb-1 text-left min-w-[150px]">Work Stage</th>
                                         <th className="px-2 pb-1 text-center min-w-[85px]">Start Time <span className="text-red-400">*</span></th>
                                         <th className="px-2 pb-1 text-center min-w-[85px]">End Time <span className="text-red-400">*</span></th>
                                         <th className="px-2 pb-1 text-center min-w-[165px]">Quick Presets</th>
@@ -791,7 +849,7 @@ const MultiWorkLogModal = ({ isOpen, onClose, onSave, projects = [], defaultDate
                                         {showLetterColumn && (
                                         <th className="px-2 pb-1 text-left min-w-[180px]">Letter No</th>
                                         )}
-                                        <th className="px-2 pb-1 text-left min-w-[190px]">note</th>
+                                        <th className="px-2 pb-1 text-left min-w-[190px]">Note <span className="text-red-400">*</span></th>
                                         <th className="px-2 pb-1 w-7"></th>
                                     </tr>
                                 </thead>
@@ -1020,8 +1078,12 @@ const MultiWorkLogModal = ({ isOpen, onClose, onSave, projects = [], defaultDate
                                                             value={row.note}
                                                             onChange={(ev) => updateRow(row._id, "note", ev.target.value)}
                                                             placeholder="What did you work on?"
-                                                            className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs
-                                focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                                                            className={`w-full border rounded-lg px-2 py-1.5 text-xs
+                                focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white ${
+                                    e("note")
+                                        ? "border-red-400 bg-red-50"
+                                        : "border-gray-200"
+                                }`}
                                                         />
                                                     </td>
 
@@ -1091,7 +1153,11 @@ ${totalHours > 9
                                     <>
                                         <AlertCircle size={15} />
 
-                                        {errors.totalHours
+                                        {errors.duplicateSubActivity
+                                            ? errors.duplicateSubActivity
+                                            : errors.overlap
+                                            ? errors.overlap
+                                            : errors.totalHours
                                             ? errors.totalHours
                                             : "Please fill in all required fields and ensure end time is after start time."
                                         }

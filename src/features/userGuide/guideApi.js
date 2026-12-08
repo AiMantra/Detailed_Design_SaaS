@@ -16,8 +16,10 @@ import {
   PROJECT_SOURCE_IDS,
   canSeeAllCompanies,
   isAimantraOnlyUser,
+  isAimantraSubCompanyUser,
   isSaptagonOnlyUser,
   applyUserProjectVisibility,
+  withAimantraSubCompanyParams,
 } from "../../constants/projectSources";
 import { mergeHrIntoProjects } from "../hr/hrUtils";
 
@@ -124,9 +126,9 @@ export async function guideGetTaskPlanners(user, date) {
 
 async function fetchProjectPagesRaw({ source_id } = {}) {
   const page_size = 100;
-  const params = { page: 1, page_size };
+  const params = withAimantraSubCompanyParams({ page: 1, page_size });
   if (source_id) params.source_id = source_id;
-  if (canSeeAllCompanies()) params.all_companies = true;
+  if (canSeeAllCompanies() && !isAimantraSubCompanyUser()) params.all_companies = true;
   const first = await api.get("/get-projects-list/", { params });
   const data = first.data;
   if (Array.isArray(data)) return data;
@@ -137,9 +139,9 @@ async function fetchProjectPagesRaw({ source_id } = {}) {
     results = results.concat(next.data?.results || []);
   }
   try {
-    const simpleParams = {};
+    const simpleParams = withAimantraSubCompanyParams({});
     if (source_id) simpleParams.source_id = source_id;
-    if (canSeeAllCompanies()) simpleParams.all_companies = true;
+    if (canSeeAllCompanies() && !isAimantraSubCompanyUser()) simpleParams.all_companies = true;
     const simple = await api.get("/get-projects-lists/", { params: simpleParams });
     const extra = Array.isArray(simple.data) ? simple.data : simple.data?.results || [];
     if (extra.length) results = mergeProjectsById(results, extra);

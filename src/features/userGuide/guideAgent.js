@@ -72,6 +72,34 @@ export function rangeLastWeek() {
   };
 }
 
+/** Recent Mon–Fri weeks for the weekly-report picker (index 0 = this week). */
+export function listRecentWeeks(count = 8) {
+  const today = new Date();
+  const thisMonday = startOfWeek(today);
+  const weeks = [];
+  for (let i = 0; i < count; i++) {
+    const monday = addDays(thisMonday, -7 * i);
+    const friday = addDays(monday, 4);
+    const end = i === 0 && friday > today ? today : friday;
+    const startLabel = monday.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+    });
+    const endLabel = end.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    weeks.push({
+      start_date: toYmd(monday),
+      end_date: toYmd(end),
+      label: i === 0 ? "This week" : i === 1 ? "Last week" : `${startLabel} – ${endLabel}`,
+      hint: `${toYmd(monday)} → ${toYmd(end)}`,
+    });
+  }
+  return weeks;
+}
+
 export function rangeThisWeek() {
   return {
     start_date: toYmd(startOfWeek(new Date())),

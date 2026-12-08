@@ -1,8 +1,13 @@
 
 import api from './api';
-import { PROJECT_TYPE_SOURCE_IDS, PROJECT_SOURCE_IDS, SAPTAGON_COMPANY_ID, canSeeAimantraProjects, canSeeAllCompanies, isAimantraOnlyUser, isAimantraAllowedEmp, isSaptagonOnlyUser, canSeeProjectCoordination, applyUserProjectVisibility, getProjectSourceId } from '../constants/projectSources';
+import { PROJECT_TYPE_SOURCE_IDS, PROJECT_SOURCE_IDS, SAPTAGON_COMPANY_ID, AIMANTRA_SUB_COMPANY_ID, canSeeAimantraProjects, canSeeAllCompanies, isAimantraOnlyUser, isAimantraSubCompanyUser, isAimantraAllowedEmp, isSaptagonOnlyUser, canSeeProjectCoordination, applyUserProjectVisibility, getProjectSourceId, withAimantraSubCompanyParams } from '../constants/projectSources';
 
 function withListScope(params = {}, { source_id } = {}) {
+  // Aimantra employees: always sub_company_id, never all_companies
+  if (isAimantraSubCompanyUser()) {
+    params.sub_company_id = AIMANTRA_SUB_COMPANY_ID;
+    return params;
+  }
   if (canSeeAllCompanies()) params.all_companies = true;
   // Saptagon employees can also see BD projects across companies
   if (isSaptagonOnlyUser() && source_id === PROJECT_SOURCE_IDS.BD) {
@@ -51,7 +56,10 @@ async function appendAimantraForAllowlist(list, source_id) {
   if (already) return list;
   try {
     const response = await api.get("/get-projects-lists/", {
-      params: { source_id: PROJECT_SOURCE_IDS.AIMANTRA, all_companies: true },
+      params: withAimantraSubCompanyParams({
+        source_id: PROJECT_SOURCE_IDS.AIMANTRA,
+        all_companies: true,
+      }),
     });
     const extra = Array.isArray(response.data) ? response.data : response.data?.results || [];
     return mergeProjectLists(list, extra);

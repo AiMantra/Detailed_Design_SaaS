@@ -23,13 +23,12 @@ import {
   FolderKanban,
   CalendarRange,
   CalendarDays,
-  ClipboardList,
-  Wrench,
   MapPin,
   PanelRightOpen,
   ArrowUp,
   Sparkles,
   Command,
+  Square,
 } from "lucide-react";
 import {
   GUIDE_STORAGE_DISABLED,
@@ -44,6 +43,7 @@ import {
   rangeLastMonth,
   rangeLast7Days,
   rangeOneDay,
+  listRecentWeeks,
   toYmd,
 } from "./guideAgent";
 import ReportDoc from "./ReportDoc";
@@ -139,11 +139,11 @@ function buildActions(customRange, singleDayRange) {
     {
       id: "weekly",
       label: "Weekly report",
-      hint: "Split by Detail Design, DPR, DPR—FLS, HR Civilmantra/Saptagon, Aimantra",
+      hint: "Pick a week, respects project-type filter",
       icon: FileBarChart2,
       group: "reports",
-      intent: () => ({ type: "all_projects_report", dateRange: rangeLastWeek() }),
-      userText: "Generate weekly all-projects time log report (last week)",
+      pickWeek: true,
+      userText: "Generate weekly report",
     },
     {
       id: "thisweek",
@@ -180,18 +180,6 @@ function buildActions(customRange, singleDayRange) {
       group: "reports",
       intent: () => ({ type: "all_projects_report", dateRange: rangeLast7Days() }),
       userText: "Generate all-projects report for last 7 days",
-    },
-    {
-      id: "oneday",
-      label: "One day",
-      hint: dayRange.label,
-      icon: CalendarDays,
-      group: "reports",
-      intent: () => ({
-        type: "all_projects_report",
-        dateRange: dayRange,
-      }),
-      userText: `Generate all-projects report for ${dayRange.start_date}`,
     },
     {
       id: "custom",
@@ -311,29 +299,6 @@ function buildActions(customRange, singleDayRange) {
       },
       userText: "I want an employee worklog",
     },
-    {
-      id: "planner",
-      label: "Task planner",
-      hint: "Today’s plan",
-      icon: ClipboardList,
-      group: "lookup",
-      intent: () => ({ type: "planner", range: "day" }),
-      userText: "Show my task planner for today",
-    },
-    {
-      id: "rework",
-      label: "Rework history",
-      hint: "Needs project",
-      icon: Wrench,
-      group: "lookup",
-      ask: {
-        type: "await_project_code",
-        resume: "rework",
-        dateRange: null,
-        prompt: "Type the project code for rework history (e.g. D1342).",
-      },
-      userText: "I want rework history",
-    },
   ];
 }
 
@@ -360,9 +325,12 @@ export default function AiUserGuide() {
   const [showTools, setShowTools] = useState(true);
   const [rangeError, setRangeError] = useState("");
   const [dayError, setDayError] = useState("");
+  const [weekPickerOpen, setWeekPickerOpen] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const msgId = useRef(0);
+  const runIdRef = useRef(0);
+  const weekOptions = useMemo(() => listRecentWeeks(8), []);
 
   const todayYmd = toYmd(new Date());
   const customRangeValid = Boolean(
@@ -467,12 +435,39 @@ export default function AiUserGuide() {
 
   const selectedSourceId = PROJECT_TYPE_SOURCE_IDS[filterProjectType] || null;
 
-  const withSource = (intent) => {
-    if (isAimantraOnlyUser()) {
-      return { ...intent, source_id: PROJECT_SOURCE_IDS.AIMANTRA };
-    }
-    return selectedSourceId ? { ...intent, source_id: selectedSourceId } : intent;
-  };
+  const withSource = useCallback(
+    (intent) => {
+      if (!intent) return intent;
+      if (isAimantraOnlyUser()) {
+        if (filterProjectType === "project coordination") {
+          return { ...intent, source_id: PROJECT_SOURCE_IDS.PROJECT_COORDINATION };
+        }
+        if (filterProjectType === "all") return { ...intent, source_id: undefined };
+        return { ...intent, source_id: PROJECT_SOURCE_IDS.AIMANTRA };
+      }
+      if (filterProjectType === "all" || !selectedSourceId) {
+        const rest = { ...intent };
+        delete rest.source_id;
+        return rest;
+      }
+      return { ...intent, source_id: selectedSourceId };
+    },
+    [filterProjectType, selectedSourceId]
+  );
+
+  const applyReportSource = useCallback(
+    (intent) => {
+      if (
+        intent?.type === "all_projects_report" ||
+        intent?.type === "employee_history_report" ||
+        intent?.type === "employee_roster_report"
+      ) {
+        return withSource(intent);
+      }
+      return intent;
+    },
+    [withSource]
+  );
 
   const ACTIONS = useMemo(
     () => buildActions(customRange, singleDayRange),
@@ -509,9 +504,22 @@ export default function AiUserGuide() {
     });
   };
 
+  const resetFilters = useCallback(() => {
+    const last = rangeLastWeek();
+    setFilterProjectType(getDefaultProjectTypeFilter());
+    setCustomStart(last.start_date);
+    setCustomEnd(last.end_date);
+    setSingleDay(toYmd(new Date()));
+    setRangeError("");
+    setDayError("");
+    setWeekPickerOpen(false);
+    setQuery("");
+  }, []);
+
   const seedWelcome = useCallback(() => {
     setPending(null);
     setActiveDocId(null);
+    setWeekPickerOpen(false);
     setMessages([
       {
         id: `m-${++msgId.current}`,
@@ -526,6 +534,23 @@ export default function AiUserGuide() {
       },
     ]);
   }, [firstName]);
+
+  const newChat = useCallback(() => {
+    runIdRef.current += 1;
+    setLoading(false);
+    resetFilters();
+    seedWelcome();
+  }, [resetFilters, seedWelcome]);
+
+  const clearAllData = useCallback(() => {
+    runIdRef.current += 1;
+    setLoading(false);
+    setPending(null);
+    setActiveDocId(null);
+    setWeekPickerOpen(false);
+    setMessages([]);
+    resetFilters();
+  }, [resetFilters]);
 
   useEffect(() => {
     if (!disabled && messages.length === 0) seedWelcome();
@@ -592,6 +617,7 @@ export default function AiUserGuide() {
   };
 
   const closePanel = () => {
+    clearAllData();
     setOpen(false);
     setFullPage(false);
   };
@@ -607,9 +633,27 @@ export default function AiUserGuide() {
     setFullPage(false);
   };
 
+  const stopGeneration = () => {
+    runIdRef.current += 1;
+    setLoading(false);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `m-${++msgId.current}`,
+        role: "assistant",
+        kind: "text",
+        title: "Stopped",
+        lines: ["Report generation was stopped."],
+        showActions: true,
+      },
+    ]);
+  };
+
   const executeIntent = async (intent, userText) => {
     if (loading) return;
     setOpen(true);
+    setWeekPickerOpen(false);
+    const runId = ++runIdRef.current;
     setLoading(true);
     if (userText) {
       setMessages((prev) => [
@@ -619,7 +663,9 @@ export default function AiUserGuide() {
     }
 
     try {
-      const result = await runAgent(user, intent);
+      const scoped = applyReportSource(intent);
+      const result = await runAgent(user, scoped);
+      if (runId !== runIdRef.current) return;
       if (result.navigateTo) navigate(result.navigateTo);
       if (result.pending) setPending(result.pending);
       else setPending(null);
@@ -646,6 +692,7 @@ export default function AiUserGuide() {
         setActiveDocId(entryId);
       }
     } catch (err) {
+      if (runId !== runIdRef.current) return;
       const msg =
         err?.response?.data?.detail ||
         err?.message ||
@@ -663,11 +710,48 @@ export default function AiUserGuide() {
       ]);
       setPending(null);
     } finally {
-      setLoading(false);
+      if (runId === runIdRef.current) setLoading(false);
     }
   };
 
+  const runWeeklyForWeek = (week) => {
+    const dateRange = {
+      start_date: week.start_date,
+      end_date: week.end_date,
+      label: week.label,
+    };
+    applyDateRangeToPickers(dateRange);
+    const typeHint =
+      filterProjectType !== "all"
+        ? ` (${getVisibleProjectTypeFilterOptions().find((o) => o.value === filterProjectType)?.label || filterProjectType})`
+        : "";
+    executeIntent(
+      applyReportSource({ type: "all_projects_report", dateRange }),
+      `Generate weekly report for ${week.label}${typeHint}`
+    );
+  };
+
   const onAction = async (action) => {
+    if (action.pickWeek) {
+      setOpen(true);
+      setWeekPickerOpen(true);
+      setMessages((prev) => [
+        ...prev,
+        { id: `m-${++msgId.current}`, role: "user", text: action.userText || "Generate weekly report" },
+        {
+          id: `m-${++msgId.current}`,
+          role: "assistant",
+          kind: "text",
+          title: "Select a week",
+          lines: [
+            filterProjectType !== "all"
+              ? `Project type filter: **${getVisibleProjectTypeFilterOptions().find((o) => o.value === filterProjectType)?.label || filterProjectType}**. Pick a week below.`
+              : "Pick a week below to generate the weekly report.",
+          ],
+        },
+      ]);
+      return;
+    }
     if (action.ask) {
       setMessages((prev) => [
         ...prev,
@@ -684,7 +768,7 @@ export default function AiUserGuide() {
         type: action.ask.type,
         resume: action.ask.resume,
         dateRange: action.ask.dateRange,
-        source_id: selectedSourceId,
+        source_id: selectedSourceId || undefined,
       });
       setOpen(true);
       setTimeout(() => inputRef.current?.focus(), 80);
@@ -692,14 +776,7 @@ export default function AiUserGuide() {
     }
     const intent = action.intent();
     applyDateRangeToPickers(intent.dateRange);
-    const next =
-      (intent.type === "all_projects_report" ||
-        intent.type === "employee_history_report" ||
-        intent.type === "employee_roster_report") &&
-      filterProjectType !== "all"
-        ? withSource(intent)
-        : intent;
-    await executeIntent(next, action.userText);
+    await executeIntent(applyReportSource(intent), action.userText);
   };
 
   const onSend = async (raw) => {
@@ -709,7 +786,7 @@ export default function AiUserGuide() {
     if (inputRef.current) inputRef.current.style.height = "auto";
     const intent = parseUserMessage(text, user, pending);
     applyDateRangeToPickers(intent.dateRange);
-    await executeIntent(intent, text);
+    await executeIntent(applyReportSource(intent), text);
   };
 
   const goPage = (path) => {
@@ -770,7 +847,7 @@ export default function AiUserGuide() {
           </div>
         </div>
         <div className="flex items-center">
-          <IconBtn title="New chat" onClick={seedWelcome}>
+          <IconBtn title="New chat" onClick={newChat}>
             <RotateCcw size={15} />
           </IconBtn>
           {fullPage && (
@@ -868,14 +945,6 @@ export default function AiUserGuide() {
         >
           Run day history
         </button>
-        <button
-          type="button"
-          disabled={loading || !singleDayValid || Boolean(dayError)}
-          onClick={() => runPickedDay("employee_roster_report", "Generate daily engagement sheet")}
-          className="mt-2 w-full rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 py-2.5 text-[12.5px] font-semibold text-zinc-100 disabled:opacity-40"
-        >
-          Run day sheet
-        </button>
       </div>
 
       <div className="aimantra-card rounded-2xl p-3.5">
@@ -932,15 +1001,38 @@ export default function AiUserGuide() {
         >
           Run history
         </button>
-        <button
-          type="button"
-          disabled={loading || !customRangeValid || Boolean(rangeError)}
-          onClick={() => runPickedRange("employee_roster_report", "Generate daily engagement sheet")}
-          className="mt-2 w-full rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 py-2.5 text-[12.5px] font-semibold text-zinc-100 disabled:opacity-40"
-        >
-          Run daily sheet
-        </button>
       </div>
+
+      {weekPickerOpen && (
+        <div className="aimantra-card rounded-2xl p-3.5 ring-1 ring-teal-400/30">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-300">
+              Select week
+            </p>
+            <button
+              type="button"
+              onClick={() => setWeekPickerOpen(false)}
+              className="text-[11px] text-zinc-500 hover:text-zinc-200"
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="grid gap-1.5">
+            {weekOptions.map((week) => (
+              <button
+                key={week.start_date}
+                type="button"
+                disabled={loading}
+                onClick={() => runWeeklyForWeek(week)}
+                className="rounded-xl bg-white/[0.04] px-3 py-2.5 text-left transition hover:bg-teal-400/10 disabled:opacity-40"
+              >
+                <span className="block text-[12.5px] font-medium text-zinc-100">{week.label}</span>
+                <span className="mt-0.5 block text-[10px] text-zinc-500">{week.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div>
         <p className="mb-2 px-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
@@ -950,7 +1042,6 @@ export default function AiUserGuide() {
           {ACTIONS.filter(
             (a) =>
               a.id !== "custom" &&
-              a.id !== "oneday" &&
               a.id !== "historyday" &&
               a.id !== "historycustom" &&
               a.id !== "rosterday" &&
@@ -1018,9 +1109,19 @@ export default function AiUserGuide() {
         Open workspace
       </button>
       <div className={`mt-6 grid w-full gap-2 ${fullPage ? "grid-cols-2" : "grid-cols-1"}`}>
-        {ACTIONS.slice(0, fullPage ? 6 : 4).map((action) => (
-          <SkillCard key={action.id} action={action} />
-        ))}
+        {ACTIONS.filter(
+          (a) =>
+            a.group === "reports" &&
+            a.id !== "custom" &&
+            a.id !== "historyday" &&
+            a.id !== "historycustom" &&
+            a.id !== "rosterday" &&
+            a.id !== "rostercustom"
+        )
+          .slice(0, fullPage ? 6 : 4)
+          .map((action) => (
+            <SkillCard key={action.id} action={action} />
+          ))}
       </div>
     </motion.div>
   );
@@ -1111,9 +1212,19 @@ export default function AiUserGuide() {
 
                   {m.showActions && !loading && m.kind !== "welcome" && (
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      {ACTIONS.slice(0, 4).map((action) => (
-                        <SkillCard key={`${m.id}-${action.id}`} action={action} />
-                      ))}
+                      {ACTIONS.filter(
+                        (a) =>
+                          a.group === "reports" &&
+                          a.id !== "custom" &&
+                          a.id !== "historyday" &&
+                          a.id !== "historycustom" &&
+                          a.id !== "rosterday" &&
+                          a.id !== "rostercustom"
+                      )
+                        .slice(0, 4)
+                        .map((action) => (
+                          <SkillCard key={`${m.id}-${action.id}`} action={action} />
+                        ))}
                     </div>
                   )}
                 </div>
@@ -1121,6 +1232,41 @@ export default function AiUserGuide() {
             )
           )
         )}
+
+        <AnimatePresence>
+          {weekPickerOpen && !loading && (
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="aimantra-card rounded-2xl p-3.5 ring-1 ring-teal-400/30"
+            >
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-[12px] font-semibold text-teal-200">Select a week</p>
+                <button
+                  type="button"
+                  onClick={() => setWeekPickerOpen(false)}
+                  className="text-[11px] text-zinc-500 hover:text-zinc-200"
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className="grid max-h-56 gap-1.5 overflow-y-auto">
+                {weekOptions.map((week) => (
+                  <button
+                    key={`chat-${week.start_date}`}
+                    type="button"
+                    onClick={() => runWeeklyForWeek(week)}
+                    className="rounded-xl bg-white/[0.04] px-3 py-2 text-left transition hover:bg-teal-400/10"
+                  >
+                    <span className="block text-[12.5px] font-medium text-zinc-100">{week.label}</span>
+                    <span className="mt-0.5 block text-[10px] text-zinc-500">{week.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <AnimatePresence>
           {loading && (
@@ -1131,7 +1277,7 @@ export default function AiUserGuide() {
               className="flex gap-3"
             >
               <AgentMark size={28} spin />
-              <div className="aimantra-thinking min-w-[200px] rounded-2xl px-4 py-3 ring-1 ring-white/[0.06]">
+              <div className="aimantra-thinking min-w-[220px] rounded-2xl px-4 py-3 ring-1 ring-white/[0.06]">
                 <div className="flex items-center gap-2 text-[13px] text-zinc-300">
                   <Loader2 size={14} className="animate-spin text-teal-300" />
                   <AnimatePresence mode="wait">
@@ -1147,6 +1293,14 @@ export default function AiUserGuide() {
                   </AnimatePresence>
                   <span className="text-zinc-500">…</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={stopGeneration}
+                  className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200 ring-1 ring-rose-400/25 transition hover:bg-rose-500/25"
+                >
+                  <Square size={10} fill="currentColor" />
+                  Stop
+                </button>
               </div>
             </motion.div>
           )}
@@ -1223,15 +1377,28 @@ export default function AiUserGuide() {
               fullPage ? "text-[15px]" : "text-[14px]"
             }`}
           />
-          <motion.button
-            type="submit"
-            whileTap={{ scale: 0.94 }}
-            disabled={loading || !query.trim()}
-            className="aimantra-send mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl disabled:cursor-not-allowed"
-            aria-label="Send"
-          >
-            {loading ? <Loader2 size={16} className="animate-spin" /> : <ArrowUp size={17} strokeWidth={2.4} />}
-          </motion.button>
+          {loading ? (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              onClick={stopGeneration}
+              className="mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/30"
+              aria-label="Stop"
+              title="Stop generation"
+            >
+              <Square size={14} fill="currentColor" />
+            </motion.button>
+          ) : (
+            <motion.button
+              type="submit"
+              whileTap={{ scale: 0.94 }}
+              disabled={!query.trim()}
+              className="aimantra-send mb-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl disabled:cursor-not-allowed"
+              aria-label="Send"
+            >
+              <ArrowUp size={17} strokeWidth={2.4} />
+            </motion.button>
+          )}
         </form>
 
         <div className="mt-2.5 flex items-center justify-between px-1">

@@ -125,34 +125,28 @@ function groupProjectRowsBySource(projectRows) {
     (row.employeeKeys || []).forEach((key) => group.employeeKeys.add(key));
   });
 
-  const emptyGroup = (id) => ({
-    sourceId: id,
-    label: reportSourceLabel(id),
-    rows: [],
-    totalLogs: 0,
-    totalHoursNum: 0,
-    employeeKeys: new Set(),
-  });
-
   const ordered = [];
   REPORT_SOURCE_ORDER.forEach((id) => {
-    ordered.push(map.get(id) || emptyGroup(id));
+    if (map.has(id)) ordered.push(map.get(id));
   });
   map.forEach((group, id) => {
     if (!REPORT_SOURCE_ORDER.includes(id)) ordered.push(group);
   });
 
-  return ordered.map((group) => ({
-    sourceId: group.sourceId,
-    label: group.label,
-    projectRows: group.rows,
-    kpis: {
-      totalLogs: group.totalLogs,
-      totalHours: formatHoursHM(group.totalHoursNum),
-      projects: group.rows.length,
-      employees: group.employeeKeys.size,
-    },
-  }));
+  // Only include departments/types that actually have projects in this report
+  return ordered
+    .filter((group) => (group.rows || []).length > 0)
+    .map((group) => ({
+      sourceId: group.sourceId,
+      label: group.label,
+      projectRows: group.rows,
+      kpis: {
+        totalLogs: group.totalLogs,
+        totalHours: formatHoursHM(group.totalHoursNum),
+        projects: group.rows.length,
+        employees: group.employeeKeys.size,
+      },
+    }));
 }
 
 function pad(n) {

@@ -31,17 +31,25 @@ import { parseLetterFromNote, stripLetterFromNote } from "../../services/letterS
 
 const TIME_PRESETS = [
     { label: "Full Day", start: "09:00", end: "18:00" },
-    { label: "Half Day", start: "09:00", end: "13:00" },
-    { label: "Afternoon", start: "14:00", end: "18:00" },
+    { label: "First Half", start: "09:00", end: "13:30" },
+    { label: "Second Half", start: "13:30", end: "18:00" },
 ];
 
-const todayStr = () => new Date().toISOString().split("T")[0];
+const pad2 = (n) => String(n).padStart(2, "0");
+const todayStr = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+};
 
 const extractTime = (isoString) => {
     if (!isoString) return "";
     if (isoString.includes("T")) return isoString.split("T")[1].substring(0, 5);
     return isoString;
 };
+
+/** True when ranges overlap; touching endpoints (e.g. 13:30–18:00 next to 09:00–13:30) is allowed. */
+const timesOverlap = (aStart, aEnd, bStart, bEnd) =>
+    Boolean(aStart && aEnd && bStart && bEnd && aStart < bEnd && aEnd > bStart);
 
 const calcHours = (start, end) => {
     if (!start || !end) return 0;
@@ -287,6 +295,7 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
     const [rows, setRows] = useState([]);
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState({});
+    const errorsVisibleRef = useRef(false);
 
     const [detailCache, setDetailCache] = useState({});
     const [loadingDetail, setLoadingDetail] = useState({});
@@ -400,6 +409,7 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                 setRows([emptyRow()]);
             }
             setErrors({});
+            errorsVisibleRef.current = false;
         }
     }, [isOpen]);
 
@@ -509,15 +519,9 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
     // Only calculate hours for selected rows
     const totalHours = rows.reduce((sum, r) => sum + calcHours(r.startTime, r.endTime), 0);
 
-    const validate = () => {
+    const buildErrors = useCallback(() => {
         const errs = {};
         const selectedRows = rows;
-
-        // if (selectedRows.length === 0) {
-        //     errs["global"] = "Please select at least one task to update.";
-        //     setErrors(errs);
-        //     return false;
-        // }
 
         selectedRows?.forEach((r) => {
             if (!r.projectId) errs[`${r._id}.projectId`] = true;
@@ -532,14 +536,59 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                 skipsRequiredWorkType(projectChoices.find((p) => String(p.id || p.project_id) === String(r.projectId))) ||
                 skipsRequiredWorkType(detailFor(r.projectId));
             if (!skipWorkType && !r.workType) errs[`${r._id}.workType`] = true;
+            if (!String(r.description || "").trim()) errs[`${r._id}.description`] = true;
         });
 
-        if (!date) errs["date"] = "Date is required";
+        if (!date) errs.date = "Date is required";
 
-        if (totalHours > 9) {
-            errs["totalHours"] = `Total work hours (${totalHours.toFixed(2)} hrs) cannot exceed 9 hrs`;
+        const totalWorkedHours = selectedRows.reduce(
+            (sum, r) => sum + calcHours(r.startTime, r.endTime),
+            0
+        );
+        if (totalWorkedHours > 9) {
+            errs.totalHours = `Total work hours (${totalWorkedHours.toFixed(2)} hrs) cannot exceed 9 hrs`;
         }
 
+        for (let i = 0; i < selectedRows.length; i++) {
+            for (let j = i + 1; j < selectedRows.length; j++) {
+                const a = selectedRows[i];
+                const b = selectedRows[j];
+                if (timesOverlap(a.startTime, a.endTime, b.startTime, b.endTime)) {
+                    errs[`${a._id}.startTime`] = true;
+                    errs[`${a._id}.endTime`] = true;
+                    errs[`${b._id}.startTime`] = true;
+                    errs[`${b._id}.endTime`] = true;
+                    errs.overlap =
+                        "Task times cannot overlap. Each log needs a different time range.";
+                }
+                if (
+                    a.projectId &&
+                    b.projectId &&
+                    a.subActivityId &&
+                    b.subActivityId &&
+                    String(a.projectId) === String(b.projectId) &&
+                    String(a.subActivityId) === String(b.subActivityId)
+                ) {
+                    errs[`${a._id}.subActivityId`] = true;
+                    errs[`${b._id}.subActivityId`] = true;
+                    errs.duplicateSubActivity =
+                        "Duplicate sub-activities cannot be selected for the same project";
+                }
+            }
+        }
+
+        return errs;
+    }, [rows, date, projectChoices, detailCache]);
+
+    // Clear / refresh errors as soon as the user fixes fields
+    useEffect(() => {
+        if (!isOpen || !errorsVisibleRef.current) return;
+        setErrors(buildErrors());
+    }, [isOpen, buildErrors]);
+
+    const validate = () => {
+        errorsVisibleRef.current = true;
+        const errs = buildErrors();
         setErrors(errs);
         return Object.keys(errs).length === 0;
     };
@@ -756,7 +805,7 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                                         {showLetterColumn && (
                                         <th className="px-2 pb-1 text-left min-w-[180px]">Letter No</th>
                                         )}
-                                        <th className="px-2 pb-1 text-left min-w-[190px]">Description</th>
+                                        <th className="px-2 pb-1 text-left min-w-[190px]">Note <span className="text-red-400">*</span></th>
                                         {/* <th className="px-1 py-2 text-center">Edit</th> */}
                                         {isEdit && (
                                             <th className="px-1 py-2 text-center">Delete</th>
@@ -1003,7 +1052,7 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                                                     </td>
                                                     )}
 
-                                                    {/* DESCRIPTION */}
+                                                    {/* NOTE */}
                                                     <td className="px-1 py-2 align-top">
                                                         <input
                                                             type="text"
@@ -1017,7 +1066,11 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                                                                 )
                                                             }
                                                             placeholder="What did you work on?"
-                                                            className={`w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white ${disabled
+                                                            className={`w-full border rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white ${
+                                                                e("description")
+                                                                    ? "border-red-400 bg-red-50"
+                                                                    : "border-gray-200"
+                                                            } ${disabled
                                                                 ? "bg-gray-50 text-gray-400 cursor-not-allowed"
                                                                 : ""
                                                                 }`}
@@ -1060,7 +1113,15 @@ const UpdateGroupModal = ({ isOpen, onClose, onSave, onSaveWorklog, projects = [
                             {Object.keys(errors).length > 0 && (
                                 <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mx-6 mb-3 flex items-center gap-2 text-sm text-red-600 bg-red-50 border border-red-100 px-4 py-2 rounded-xl">
                                     <AlertCircle size={15} />
-                                    {errors.global ? errors.global : errors.totalHours ? errors.totalHours : "Please fill in all required fields correctly for the selected rows."}
+                                    {errors.duplicateSubActivity
+                                        ? errors.duplicateSubActivity
+                                        : errors.overlap
+                                        ? errors.overlap
+                                        : errors.global
+                                        ? errors.global
+                                        : errors.totalHours
+                                        ? errors.totalHours
+                                        : "Please fill in all required fields correctly for the selected rows."}
                                 </motion.div>
                             )}
                         </AnimatePresence>

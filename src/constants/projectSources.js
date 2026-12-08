@@ -183,6 +183,12 @@ export function skipsRequiredWorkType(projectOrSourceId) {
   return resolveSourceId(projectOrSourceId) === PROJECT_SOURCE_IDS.PROJECT_COORDINATION;
 }
 
+/** Work stage can still show, but is not required (BD projects) */
+export function skipsRequiredWorkStage(projectOrSourceId) {
+  if (projectOrSourceId === "bd") return true;
+  return resolveSourceId(projectOrSourceId) === PROJECT_SOURCE_IDS.BD;
+}
+
 export function getUserSubCompanyId() {
   return (
     sessionStorage.getItem("company_id") ||
@@ -293,21 +299,36 @@ export function filterTaskPlannerEmployees(employees = []) {
 }
 
 export function getDefaultProjectTypeFilter() {
+  // Aimantra employees default to Aimantra-only (no Project Coordination)
+  if (isAimantraOnlyUser()) return "aimantra";
   return "all";
+}
+
+/** Append sub_company_id for Aimantra users only; never send all_companies for them */
+export function withAimantraSubCompanyParams(params = {}) {
+  if (!isAimantraSubCompanyUser()) return params;
+  const next = { ...params, sub_company_id: AIMANTRA_SUB_COMPANY_ID };
+  delete next.all_companies;
+  return next;
+}
+
+/** True when list/report APIs must scope by Aimantra sub_company_id */
+export function shouldScopeApisToAimantraSubCompany() {
+  return isAimantraSubCompanyUser();
 }
 
 export function canSeeSaptagonProjectTypes() {
   return isSaptagonSubCompanyUser();
 }
 
-/** Project Coordination is shared: Saptagon + Civilmantra (+ Aimantra) */
+/** Project Coordination is shared: Saptagon + Civilmantra (not Aimantra-only users) */
 export function canSeeProjectCoordination() {
+  if (isAimantraOnlyUser()) return false;
   return (
     canSeeAllCompanies() ||
     isSaptagonSubCompanyUser() ||
-    isAimantraSubCompanyUser() ||
     isAimantraAllowedEmp() ||
-    !isAimantraOnlyUser()
+    !isAimantraSubCompanyUser()
   );
 }
 
@@ -330,11 +351,9 @@ const SAPTAGON_FORM_SOURCE_IDS = new Set([
 
 export function getVisibleProjectTypeFilterOptions() {
   if (isAimantraOnlyUser()) {
+    // Aimantra list: Aimantra only (no Project Coordination)
     return PROJECT_TYPE_FILTER_OPTIONS.filter(
-      (o) =>
-        o.value === "all" ||
-        o.value === "aimantra" ||
-        o.value === "project coordination"
+      (o) => o.value === "all" || o.value === "aimantra"
     );
   }
 
@@ -355,9 +374,7 @@ export function getVisibleProjectTypeFilterOptions() {
 export function getVisibleProjectTypeFormOptions() {
   if (isAimantraOnlyUser()) {
     return PROJECT_TYPE_FORM_OPTIONS.filter(
-      (o) =>
-        o.value === PROJECT_SOURCE_IDS.AIMANTRA ||
-        o.value === PROJECT_SOURCE_IDS.PROJECT_COORDINATION
+      (o) => o.value === PROJECT_SOURCE_IDS.AIMANTRA
     );
   }
 
@@ -378,13 +395,9 @@ export function getVisibleProjectTypeFormOptions() {
   return options;
 }
 
-/** API source_id for list fetches: Aimantra-only users are locked to Aimantra type (except Project Coordination) */
+/** API source_id for list fetches: Aimantra-only users are locked to Aimantra type */
 export function resolveListSourceId(filterProjectType) {
   if (isAimantraOnlyUser()) {
-    if (filterProjectType === "project coordination") {
-      return PROJECT_SOURCE_IDS.PROJECT_COORDINATION;
-    }
-    if (filterProjectType === "all") return "";
     return PROJECT_SOURCE_IDS.AIMANTRA;
   }
   return PROJECT_TYPE_SOURCE_IDS[filterProjectType] || "";

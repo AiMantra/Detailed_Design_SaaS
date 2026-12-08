@@ -1,48 +1,51 @@
 import api from './api';
-// Note: Adjust these import paths to match exactly where your 
-// API_BASE_URL and getAxiosConfig are located in your project.
+import { withAimantraSubCompanyParams } from '../constants/projectSources';
 
-
-
-// taskPlannerService.js
+function buildPlannerUrl(query) {
+  const params = withAimantraSubCompanyParams({
+    ...query,
+    _t: Date.now(),
+  });
+  const qs = new URLSearchParams(
+    Object.entries(params).reduce((acc, [key, value]) => {
+      if (value !== undefined && value !== null && value !== "") {
+        acc[key] = String(value);
+      }
+      return acc;
+    }, {})
+  ).toString();
+  return `/tl-planner-report/?${qs}`;
+}
 
 export const taskPlannerService = {
-    getTaskPlanners: async (user, activeTab, date) => {
-        try {
-            let url = "";
+  getTaskPlanners: async (user, activeTab, date) => {
+    try {
+      const empCode = user?.emp_code;
+      let url = "";
 
-            const empCode = user?.emp_code;
-
-            if (user?.role === "ACCOUNT" || user?.role === "ADMIN") {
-                if (activeTab === "My Tasks") {
-                    url = `/tl-planner-report/?emp_code=${empCode}&date=${date}`;
-                } else if (activeTab === "TL Tasks") {
-                    url = `/tl-planner-report/?tl_code=null&emp_code=null&date=${date}`;
-                } else {
-                    url = `/tl-planner-report/?tl_code=null&emp_code=null&date=${date}`;
-                }
-            }
-
-            else if (user?.role === "TL") {
-                if (activeTab === "My Tasks") {
-                    url = `/tl-planner-report/?emp_code=${empCode}&date=${date}`;
-                } else {
-                    url = `/tl-planner-report/?tl_code=${empCode}&date=${date}`;
-                }
-            }
-
-            else {
-                url = `/tl-planner-report/?emp_code=${empCode}&date=${date}`;
-            }
-
-            const response = await api.get(url);
-
-            return response.data;
-
-        } catch (error) {
-            console.error(error);
-            throw error;
+      if (user?.role === "ACCOUNT" || user?.role === "ADMIN") {
+        if (activeTab === "My Tasks") {
+          url = buildPlannerUrl({ emp_code: empCode, date });
+        } else if (activeTab === "TL Tasks") {
+          url = buildPlannerUrl({ tl_code: "null", emp_code: "null", date });
+        } else {
+          url = buildPlannerUrl({ tl_code: "null", emp_code: "null", date });
         }
-    }
-};
+      } else if (user?.role === "TL") {
+        if (activeTab === "My Tasks") {
+          url = buildPlannerUrl({ emp_code: empCode, date });
+        } else {
+          url = buildPlannerUrl({ tl_code: empCode, date });
+        }
+      } else {
+        url = buildPlannerUrl({ emp_code: empCode, date });
+      }
 
+      const response = await api.get(url);
+      return response.data;
+    } catch (error) {
+      console.error(error);
+      throw error;
+    }
+  },
+};

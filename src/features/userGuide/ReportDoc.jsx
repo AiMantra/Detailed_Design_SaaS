@@ -58,21 +58,25 @@ function downloadWeeklyDoc(doc) {
     )
     .join("");
 
-  const sourceGroups = doc.sourceGroups?.length
+  const sourceGroups = (doc.sourceGroups?.length
     ? doc.sourceGroups
-    : [{ label: "All projects", projectRows: doc.projectRows || [], kpis: doc.kpis || {} }];
+    : [{ label: "All projects", projectRows: doc.projectRows || [], kpis: doc.kpis || {} }]
+  ).filter((g) => (g.projectRows || []).length > 0 || (g.kpis?.projects ?? 0) > 0);
 
-  const sourceSummary = sourceGroups
-    .map(
-      (g) => `<tr>
+  const sourceSummary =
+    sourceGroups.length > 1
+      ? sourceGroups
+          .map(
+            (g) => `<tr>
         <td style="padding:6px 8px;border:1px solid #3a4553;">${escapeHtml(g.label)}</td>
         <td style="padding:6px 8px;border:1px solid #3a4553;text-align:center;">${g.kpis?.projects ?? g.projectRows?.length ?? 0}</td>
         <td style="padding:6px 8px;border:1px solid #3a4553;text-align:center;">${g.kpis?.totalLogs ?? 0}</td>
         <td style="padding:6px 8px;border:1px solid #3a4553;text-align:center;">${escapeHtml(g.kpis?.totalHours ?? "0:00")}</td>
         <td style="padding:6px 8px;border:1px solid #3a4553;text-align:center;">${g.kpis?.employees ?? 0}</td>
       </tr>`
-    )
-    .join("");
+          )
+          .join("")
+      : "";
 
   const sourceSections = sourceGroups
     .filter((g) => (g.projectRows || []).length)
@@ -122,13 +126,17 @@ function downloadWeeklyDoc(doc) {
     <td><div class="v">${escapeHtml(k.employees)}</div><div class="l">Employees Logged Time</div></td>
   </tr></table>
 
-  <h2>By project type (source)</h2>
+  ${
+    sourceSummary
+      ? `<h2>By project type (source)</h2>
   <table class="data">
     <tr>
       <th>Project Type</th><th>Projects</th><th>Logs</th><th>Hours</th><th>Employees</th>
     </tr>
     ${sourceSummary}
-  </table>
+  </table>`
+      : ""
+  }
 
   <h2>Day-wise Overview</h2>
   <table class="data">
@@ -416,7 +424,12 @@ function WeeklyReportView({ doc, fullPage }) {
           </div>
         </div>
 
-        {(doc.sourceGroups || []).length > 0 && (
+        {(() => {
+          const typedGroups = (doc.sourceGroups || []).filter(
+            (g) => (g.projectRows || []).length > 0 || (g.kpis?.projects ?? 0) > 0
+          );
+          if (typedGroups.length <= 1) return null;
+          return (
           <div>
             <p className="mb-1.5 text-[11px] font-semibold text-slate-200">By project type</p>
             <div className="overflow-x-auto rounded-md border border-slate-600">
@@ -431,7 +444,7 @@ function WeeklyReportView({ doc, fullPage }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {doc.sourceGroups.map((g) => (
+                  {typedGroups.map((g) => (
                     <tr key={g.sourceId || g.label} className="border-t border-slate-600 bg-[#323843]">
                       <td className="px-2 py-1.5 font-semibold text-amber-200">{g.label}</td>
                       <td className="px-2 py-1.5 text-center">{g.kpis?.projects ?? 0}</td>
@@ -444,7 +457,8 @@ function WeeklyReportView({ doc, fullPage }) {
               </table>
             </div>
           </div>
-        )}
+          );
+        })()}
 
         <div>
           <p className="mb-1.5 text-[11px] font-semibold text-slate-200">
