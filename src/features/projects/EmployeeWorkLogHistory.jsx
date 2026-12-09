@@ -153,18 +153,18 @@ const EmployeeHistoryCard = ({ employee, defaultExpanded = false }) => {
       
       {/* Employee Header — Click to collapse */}
       <button onClick={() => setCollapsed((c) => !c)}
-        className="w-full px-6 py-4 flex items-center justify-between bg-gradient-to-r from-blue-50/40 to-transparent border-b border-blue-100 hover:bg-blue-50/70 transition-colors">
-        <div className="flex items-center gap-4">
+        className="w-full px-3 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-blue-50/40 to-transparent border-b border-blue-100 hover:bg-blue-50/70 transition-colors">
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white shadow-md shrink-0">
             <User size={20} />
           </div>
-          <div className="text-left">
-            <p className="font-bold text-gray-800 text-lg">{employee.user_name}</p>
+          <div className="text-left min-w-0">
+            <p className="font-bold text-gray-800 text-base sm:text-lg truncate">{employee.user_name}</p>
             <p className="text-xs font-medium text-gray-500">{employee.user_id}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4 flex-wrap justify-end">
           <div className="flex flex-col items-center justify-center">
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700 border border-indigo-200">
               {employee.total_worklogs} Logs
@@ -175,7 +175,7 @@ const EmployeeHistoryCard = ({ employee, defaultExpanded = false }) => {
               <Clock size={12} /> {employee.total_hours?.toFixed(1)} Hrs
             </span>
           </div>
-          {collapsed ? <ChevronRight size={20} className="text-gray-400 ml-2" /> : <ChevronDown size={20} className="text-gray-400 ml-2" />}
+          {collapsed ? <ChevronRight size={20} className="text-gray-400 ml-1 shrink-0" /> : <ChevronDown size={20} className="text-gray-400 ml-1 shrink-0" />}
         </div>
       </button>
 
@@ -208,13 +208,13 @@ const EmployeeHistoryCard = ({ employee, defaultExpanded = false }) => {
 
                   {/* 4-Column Table */}
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse whitespace-nowrap">
+                    <table className="w-full min-w-[640px] text-left border-collapse whitespace-nowrap">
                       <thead>
                         <tr className="bg-gray-50/30 text-gray-500 text-[10px] font-bold uppercase tracking-wider border-b border-gray-100">
-                          <th className="px-6 py-3">Project & Activity</th>
-                          <th className="px-6 py-3">Description</th>
-                          <th className="px-6 py-3 text-center">Hours</th>
-                          <th className="px-6 py-3 text-center">Status</th>
+                          <th className="px-4 sm:px-6 py-3">Project & Activity</th>
+                          <th className="px-4 sm:px-6 py-3">Description</th>
+                          <th className="px-4 sm:px-6 py-3 text-center">Hours</th>
+                          <th className="px-4 sm:px-6 py-3 text-center">Status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-gray-100 bg-white">
@@ -384,16 +384,16 @@ const EmployeeWorklogHistory = () => {
   }, [filteredData]);
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-7xl mx-auto px-4 py-8 relative">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8 relative overflow-x-hidden">
       <LoadingModal isVisible={loading || refreshing} />
 
       {/* ── Header ── */}
-      <div className="mb-8 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
-        <div>
-          <div className="flex items-center gap-3 mb-2">
+      <div className="mb-6 sm:mb-8 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3 mb-2">
             <motion.h1
               initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }}
-              className="text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent uppercase">
+              className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent uppercase">
               Worklog History
             </motion.h1>
             <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
@@ -403,12 +403,12 @@ const EmployeeWorklogHistory = () => {
             </motion.div>
           </div>
           <motion.p initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.1 }}
-            className="text-gray-500 text-lg">
+            className="text-gray-500 text-sm sm:text-lg">
             Review detailed past work logs and submitted hours
           </motion.p>
         </div>
 
-        <div className="flex gap-3">
+        <div className="flex gap-3 shrink-0">
           <motion.button initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
             onClick={handleRefresh} disabled={loading || refreshing}
             className="p-3 bg-white rounded-xl shadow-lg hover:shadow-xl transition-all border border-gray-200 flex items-center gap-2">
@@ -420,10 +420,10 @@ const EmployeeWorklogHistory = () => {
 
       {/* ── Search + Date Filter ── */}
       <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}
-        className="bg-white rounded-2xl shadow-xl p-6 mb-8 border border-gray-100">
-        <div className="flex flex-col lg:flex-row gap-4">
+        className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 mb-6 sm:mb-8 border border-gray-100">
+        <div className="flex flex-col lg:flex-row gap-3 sm:gap-4">
           
-          <div className="flex-1 relative">
+          <div className="flex-1 relative min-w-0">
             <Search className="absolute left-4 top-3.5 text-gray-400" size={20} />
             <input type="text"
               placeholder={isAdminOrTL ? "Search by employee name, ID" : "Search by project or description..."}
@@ -432,16 +432,16 @@ const EmployeeWorklogHistory = () => {
               className="w-full pl-12 pr-4 py-3.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none text-sm" />
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative flex-1 min-w-[140px]">
               <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                className="appearance-none pl-10 pr-4 py-3.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm text-gray-600 min-w-[150px]" />
+                className="appearance-none w-full pl-10 pr-3 py-3.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm text-gray-600" />
               <Calendar className="absolute left-3 top-4 text-gray-400 pointer-events-none" size={16} />
             </div>
-            <span className="text-gray-400 font-medium">to</span>
-            <div className="relative">
+            <span className="text-gray-400 font-medium shrink-0">to</span>
+            <div className="relative flex-1 min-w-[140px]">
               <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                className="appearance-none pl-10 pr-4 py-3.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm text-gray-600 min-w-[150px]" />
+                className="appearance-none w-full pl-10 pr-3 py-3.5 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm text-gray-600" />
               <Calendar className="absolute left-3 top-4 text-gray-400 pointer-events-none" size={16} />
             </div>
             {(startDate || endDate) && (
@@ -452,10 +452,10 @@ const EmployeeWorklogHistory = () => {
                   setEndDate("");
                 }}
                 title="Clear date filter"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-3.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50 hover:text-gray-900"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-3.5 text-sm font-medium text-gray-600 transition hover:bg-gray-50 hover:text-gray-900 shrink-0"
               >
                 <X size={16} />
-                Clear
+                <span className="hidden sm:inline">Clear</span>
               </button>
             )}
           </div>

@@ -1337,7 +1337,7 @@ const ProjectList = () => {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="max-w-7xl mx-auto px-4 py-8"
+      className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8 overflow-x-hidden"
     >
       <LoadingModal isVisible={showLoading} />
 
@@ -2503,13 +2503,13 @@ const ProjectList = () => {
       {!showLoading && (
         <>
 
-          <div className="mb-10 flex justify-between items-start">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
+          <div className="mb-8 sm:mb-10 flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3 mb-2">
                 <motion.h1
                   initial={{ x: -20, opacity: 0 }}
                   animate={{ x: 0, opacity: 1 }}
-                  className="text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent pb-1 md:pb-2"
+                  className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent pb-1 md:pb-2"
                 >
                   {isAdmin ? "Project Portfolio" : "AVAILABLE PROJECTS"}
                 </motion.h1>
@@ -2640,10 +2640,10 @@ const ProjectList = () => {
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.3 }}
-            className="bg-white rounded-2xl shadow-xl p-6 mb-8 border border-gray-100"
+            className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 mb-6 sm:mb-8 border border-gray-100"
           >
-            <div className="flex flex-col md:flex-row gap-4">
-              <div className="flex-1 relative">
+            <div className="flex flex-col md:flex-row gap-3 sm:gap-4">
+              <div className="flex-1 relative min-w-0">
                 <Search
                   className="absolute left-3 top-3 text-gray-400"
                   size={20}
@@ -2656,7 +2656,7 @@ const ProjectList = () => {
                   className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-              <div className="flex-1 relative">
+              <div className="flex-1 relative min-w-0">
                 <Search
                   className="absolute left-3 top-3 text-gray-400"
                   size={20}
@@ -2670,7 +2670,7 @@ const ProjectList = () => {
                 />
               </div>
               {/* Project type filter — Detail Design / DPR / Prebid / BD / Account */}
-              <div className="relative w-full md:w-56">
+              <div className="relative w-full md:w-56 shrink-0">
                 <Filter
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
                   size={18}
@@ -3620,16 +3620,16 @@ const ProjectList = () => {
                                                           >
 
 
-                                                            <div className="overflow-x-auto bg-white rounded-xl border shadow-sm">
+                                                            <div className="overflow-x-auto bg-white rounded-xl border shadow-sm -mx-1">
                                                               {/* Table wrapper with fixed height and scroll */}
                                                               <div className="max-h-[500px] overflow-y-auto relative">
-                                                                <table className="w-full text-sm">
+                                                                <table className="w-full min-w-[720px] text-sm">
 
                                                                   {/* HEADER */}
                                                                   <thead className="sticky top-0 z-10 bg-gray-100 text-[10px] uppercase text-gray-600 shadow-sm">
                                                                     <tr>
                                                                       <th className="px-2 py-3"></th>
-                                                                      <th className="px-2 py-3 text-left ">Sub Activity</th>
+                                                                      <th className="px-2 py-3 text-left whitespace-nowrap">Sub Activity</th>
                                                                       {!hideQtyMetrics && (
                                                                         <>
                                                                           <th className="px-2 py-3 text-center">Chainage</th>

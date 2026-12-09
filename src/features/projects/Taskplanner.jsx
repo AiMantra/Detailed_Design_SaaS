@@ -269,21 +269,21 @@ const EmployeeComparisonCard = ({ employee, date }) => {
 
             {/* Employee header — click to collapse */}
             <button onClick={() => setCollapsed((c) => !c)}
-                className="w-full px-6 py-4 flex items-center justify-between bg-blue-50/40 border-b border-blue-100 hover:bg-blue-50/70 transition-colors">
-                <div className="flex items-center gap-3">
+                className="w-full px-3 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 bg-blue-50/40 border-b border-blue-100 hover:bg-blue-50/70 transition-colors">
+                <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-500 to-indigo-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
                         {/* {employee.emp_name?.[0] || "?"} */}
                         <img src={employee?.profilepic} alt="employee profile picture" className="w-full h-full object-cover rounded-full" />
                     </div>
-                    <div className="text-left">
-                        <p className="font-bold text-gray-800">{employee.emp_name}</p>
+                    <div className="text-left min-w-0">
+                        <p className="font-bold text-gray-800 truncate">{employee.emp_name}</p>
                         <p className="text-xs text-gray-400">{employee.emp_code}</p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 sm:gap-3 flex-wrap justify-end">
                     {counts.completed > 0 && (
-                        <div className="flex flex-col items-center justify-center min-w-[3.5rem]">
+                        <div className="flex flex-col items-center justify-center min-w-[3.25rem]">
                             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center gap-1 w-max">
                                 <CheckCircle2 size={11} /> {counts.completed}
                             </span>
@@ -292,7 +292,7 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                     )}
 
                     {counts.pending > 0 && (
-                        <div className="flex flex-col items-center justify-center min-w-[3.5rem]">
+                        <div className="flex flex-col items-center justify-center min-w-[3.25rem]">
                             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700 border border-orange-200 flex items-center gap-1 w-max">
                                 <CircleDashed size={11} /> {counts.pending}
                             </span>
@@ -301,7 +301,7 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                     )}
 
                     {counts.extra > 0 && (
-                        <div className="flex flex-col items-center justify-center min-w-[3.5rem]">
+                        <div className="flex flex-col items-center justify-center min-w-[3.25rem]">
                             <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-100 text-purple-700 border border-purple-200 flex items-center gap-1 w-max">
                                 <Sparkles size={11} /> {counts.extra}
                             </span>
@@ -324,16 +324,16 @@ const EmployeeComparisonCard = ({ employee, date }) => {
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.2 }}
                         className="overflow-hidden">
-                        <div className="overflow-hidden">
-                            <table className="w-full text-left border-collapse table-fixed">
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[860px] text-left border-collapse">
                                 <thead>
                                     <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
                                         <th className="px-3 py-3 font-medium w-8" />
-                                        <th className="px-3 py-3 font-medium w-[20%]">Project</th>
-                                        <th className="px-3 py-3 font-medium w-[18%]">Activity / Subactivity</th>
-                                        <th className="px-3 py-3 font-medium w-[20%]">Planned</th>
-                                        <th className="px-3 py-3 font-medium w-[26%]">Actual log</th>
-                                        <th className="px-3 py-3 font-medium text-center w-[14%]">Status</th>
+                                        <th className="px-3 py-3 font-medium whitespace-nowrap">Project</th>
+                                        <th className="px-3 py-3 font-medium whitespace-nowrap">Activity / Subactivity</th>
+                                        <th className="px-3 py-3 font-medium whitespace-nowrap">Planned</th>
+                                        <th className="px-3 py-3 font-medium whitespace-nowrap">Actual log</th>
+                                        <th className="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -564,17 +564,17 @@ const EmployeeComparisonCard = ({ employee, date }) => {
 const MyTasksTable = ({ group }) => {
     const isUnscheduled = group.date === "Unscheduled";
     return (
-        <div className="overflow-hidden w-full">
-            <table className="w-full text-left border-collapse table-fixed">
+        <div className="w-full overflow-x-auto -mx-0">
+            <table className="w-full min-w-[920px] text-left border-collapse">
                 <thead>
                     <tr className="bg-gray-50/80 text-gray-500 text-[11px] font-bold uppercase tracking-wider border-b border-gray-200">
-                        <th className="px-6 py-4 whitespace-nowrap">Task Note</th>
-                        <th className="px-6 py-4 whitespace-nowrap">Project Code</th>
-                        <th className="px-6 py-4 whitespace-nowrap">Project</th>
-                        <th className="px-6 py-4 whitespace-nowrap">Subactivity</th>
-                        <th className="px-6 py-4 whitespace-nowrap">Schedule</th>
-                        <th className="px-6 py-4 whitespace-nowrap text-center">Duration</th>
-                        <th className="px-6 py-4 whitespace-nowrap text-center">Status</th>
+                        <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Task Note</th>
+                        <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Project Code</th>
+                        <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Project</th>
+                        <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Subactivity</th>
+                        <th className="px-4 sm:px-6 py-4 whitespace-nowrap">Schedule</th>
+                        <th className="px-4 sm:px-6 py-4 whitespace-nowrap text-center">Duration</th>
+                        <th className="px-4 sm:px-6 py-4 whitespace-nowrap text-center">Status</th>
                     </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 bg-white">
@@ -911,16 +911,16 @@ const TaskPlanner = () => {
     };
 
     return (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-7xl mx-auto px-4 py-8 relative">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-7xl mx-auto px-3 sm:px-4 py-6 sm:py-8 relative overflow-x-hidden">
             <LoadingModal isVisible={isLoading} />
 
             {/* ── Header ── */}
-            <div className="mb-8 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
-                <div>
-                    <div className="flex items-center gap-3 mb-2">
+            <div className="mb-6 sm:mb-8 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-3 mb-2">
                         <motion.h1
                             initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }}
-                            className="text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent uppercase">
+                            className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent uppercase">
                             Task Planner
                         </motion.h1>
                         <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }}
@@ -932,14 +932,14 @@ const TaskPlanner = () => {
                         </motion.div>
                     </div>
                     <motion.p initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.1 }}
-                        className="text-gray-500 text-lg">
+                        className="text-gray-500 text-sm sm:text-lg">
                         {isComparisonTab
                             ? "Planner vs worklog — see what was planned and what was actually done"
                             : "Manage and schedule your upcoming project sub-activities"}
                     </motion.p>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex gap-2 sm:gap-3 shrink-0">
                     <motion.button initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
                         onClick={handleRefresh} disabled={isLoading}
                         className="p-3 bg-white rounded-xl shadow-lg hover:shadow-xl transition-all border border-gray-200 flex items-center gap-2">
@@ -970,10 +970,10 @@ const TaskPlanner = () => {
             {/* ── Tabs ── */}
             {availableTabs.length > 0 && (
                 <motion.div initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
-                    className="flex space-x-2 bg-gray-100/80 p-1.5 rounded-2xl w-fit mb-6 border border-gray-200/50">
+                    className="flex space-x-2 bg-gray-100/80 p-1.5 rounded-2xl w-full sm:w-fit mb-6 border border-gray-200/50 overflow-x-auto">
                     {availableTabs.map((tab) => (
                         <button key={tab} onClick={() => setActiveTab(tab)}
-                            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${activeTab === tab
+                            className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 whitespace-nowrap ${activeTab === tab
                                 ? "bg-white text-blue-600 shadow-sm border border-gray-200"
                                 : "text-gray-500 hover:text-gray-700 hover:bg-gray-200/50"
                                 }`}>
@@ -987,9 +987,9 @@ const TaskPlanner = () => {
             {!isLoading && (
                 <>
                     <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }}
-                        className="bg-white rounded-2xl shadow-xl p-6 mb-8 border border-gray-100">
-                        <div className="flex flex-col lg:flex-row gap-4">
-                            <div className="flex-1 relative">
+                        className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 mb-6 sm:mb-8 border border-gray-100">
+                        <div className="flex flex-col lg:flex-row gap-3 sm:gap-4">
+                            <div className="flex-1 relative min-w-0">
                                 <Search className="absolute left-3 top-3 text-gray-400" size={20} />
                                 <input type="text"
                                     placeholder={isComparisonTab ? "Search by employee name or code..." : "Search by note or project..."}
@@ -997,10 +997,10 @@ const TaskPlanner = () => {
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none" />
                             </div>
-                            <div className="flex items-center gap-2">
-                                <div className="relative">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <div className="relative flex-1 min-w-[150px]">
                                     <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                                        className="appearance-none pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm text-gray-600 min-w-[150px]" />
+                                        className="appearance-none w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white text-sm text-gray-600" />
                                     <Calendar className="absolute left-3 top-3.5 text-gray-400 pointer-events-none" size={16} />
                                 </div>
                                 {startDate && (
@@ -1060,12 +1060,12 @@ const TaskPlanner = () => {
                                         return (
                                             <motion.div key={group.date} variants={itemVariants} layout
                                                 className={`bg-white rounded-3xl shadow-xl border-2 overflow-hidden ${isUnscheduled ? "border-yellow-200" : "border-blue-100"}`}>
-                                                <div className={`px-6 py-5 flex items-center justify-between flex-wrap gap-4 ${isUnscheduled ? "bg-yellow-50/50 border-b border-yellow-100" : "bg-blue-50/30 border-b border-blue-100"}`}>
-                                                    <div className="flex items-center gap-3">
-                                                        <div className={`p-2.5 rounded-xl ${isUnscheduled ? "bg-yellow-100 text-yellow-600" : "bg-blue-100 text-blue-600"}`}>
+                                                <div className={`px-3 sm:px-6 py-4 sm:py-5 flex items-center justify-between flex-wrap gap-3 sm:gap-4 ${isUnscheduled ? "bg-yellow-50/50 border-b border-yellow-100" : "bg-blue-50/30 border-b border-blue-100"}`}>
+                                                    <div className="flex items-center gap-3 min-w-0">
+                                                        <div className={`p-2.5 rounded-xl shrink-0 ${isUnscheduled ? "bg-yellow-100 text-yellow-600" : "bg-blue-100 text-blue-600"}`}>
                                                             <Calendar size={20} />
                                                         </div>
-                                                        <h2 className="text-xl font-bold text-gray-800">{formatGroupDate(group.date)}</h2>
+                                                        <h2 className="text-base sm:text-xl font-bold text-gray-800 truncate">{formatGroupDate(group.date)}</h2>
                                                     </div>
                                                     <span className={`px-3 py-1 rounded-full text-sm font-semibold border ${isUnscheduled ? "bg-yellow-100 text-yellow-700 border-yellow-200" : "bg-blue-100 text-blue-700 border-blue-200"}`}>
                                                         {group.tasks.length} {group.tasks.length === 1 ? "task" : "tasks"}

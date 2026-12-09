@@ -814,7 +814,7 @@ const TlProjectList = () => {
             animate={{ opacity: 1 }}
             className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100"
         >
-            <div className="max-w-7xl mx-auto px-4 py-6">
+            <div className="max-w-7xl mx-auto px-3 sm:px-4 py-6 overflow-x-hidden">
                 <LoadingModal isVisible={showLoading} />
 
                 {showTaskPicker && selectedTask && (
@@ -2053,13 +2053,13 @@ const TlProjectList = () => {
                 {!showLoading && (
                     <>
                         {/* Welcome Header */}
-                        <div className="mb-10 flex justify-between items-start">
-                            <div>
-                                <div className="flex items-center gap-3 mb-2">
+                        <div className="mb-8 sm:mb-10 flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
+                            <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-3 mb-2">
                                     <motion.h1
                                         initial={{ x: -20, opacity: 0 }}
                                         animate={{ x: 0, opacity: 1 }}
-                                        className="text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent"
+                                        className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 bg-clip-text text-transparent"
                                     >
                                         {user?.name || 'Team Lead'}
 
@@ -2077,7 +2077,7 @@ const TlProjectList = () => {
                                     initial={{ x: -20, opacity: 0 }}
                                     animate={{ x: 0, opacity: 1 }}
                                     transition={{ delay: 0.1 }}
-                                    className="text-gray-500 text-lg"
+                                    className="text-gray-500 text-sm sm:text-lg"
                                 >
                                     {isAdmin
                                         ? "Track and manage all your construction projects in one place"
@@ -2182,10 +2182,10 @@ const TlProjectList = () => {
                             initial={{ y: 20, opacity: 0 }}
                             animate={{ y: 0, opacity: 1 }}
                             transition={{ delay: 0.3 }}
-                            className="bg-white rounded-2xl shadow-xl p-6 mb-8 border border-gray-100"
+                            className="bg-white rounded-2xl shadow-xl p-4 sm:p-6 mb-6 sm:mb-8 border border-gray-100"
                         >
-                            <div className="flex flex-col md:flex-row gap-4">
-                                <div className="flex-1 relative">
+                            <div className="flex flex-col md:flex-row gap-3 sm:gap-4">
+                                <div className="flex-1 relative min-w-0">
                                     <Search className="absolute left-3 top-3 text-gray-400" size={20} />
                                     <input
                                         type="text"
@@ -2195,7 +2195,7 @@ const TlProjectList = () => {
                                         className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500"
                                     />
                                 </div>
-                                <div className="flex-1 relative">
+                                <div className="flex-1 relative min-w-0">
                                     <Search className="absolute left-3 top-3 text-gray-400" size={20} />
                                     <input
                                         type="text"
@@ -2205,7 +2205,7 @@ const TlProjectList = () => {
                                         className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500"
                                     />
                                 </div>
-                                <div className="relative w-full md:w-56">
+                                <div className="relative w-full md:w-56 shrink-0">
                                     <Filter
                                         className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
                                         size={18}
@@ -2622,11 +2622,11 @@ const TlProjectList = () => {
                                                                                                                         <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="border-t border-gray-200">
                                                                                                                             <div className="overflow-x-auto bg-white rounded-xl border shadow-sm">
                                                                                                                                 <div className="max-h-[500px] overflow-y-auto relative">
-                                                                                                                                    <table className="w-full text-sm">
+                                                                                                                                    <table className="w-full min-w-[720px] text-sm">
                                                                                                                                         <thead className="sticky top-0 z-10 bg-gray-100 text-[10px] uppercase text-gray-600 shadow-sm">
                                                                                                                                             <tr>
                                                                                                                                                 <th className="px-2 py-3"></th>
-                                                                                                                                                <th className="px-2 py-3 text-left">Sub Activity</th>
+                                                                                                                                                <th className="px-2 py-3 text-left whitespace-nowrap">Sub Activity</th>
                                                                                                                                                 {!hideQtyMetrics && (
                                                                                                                                                 <>
                                                                                                                                                 <th className="px-2 py-3 text-center">Chainage</th>
