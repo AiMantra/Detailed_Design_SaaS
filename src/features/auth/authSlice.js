@@ -49,6 +49,17 @@ export const loginUser = createAsyncThunk(
 
       const { access, refresh, payload, employeecode, payload_a } = response;
 
+      const empCode = String(
+        employeecode || payload_a?.emp_code || payload?.emp_code || ""
+      ).trim();
+
+      // Block login when HRMS employee code is missing
+      if (!empCode) {
+        throw new Error(
+          "Employee code not found. Please use your HRMS credentials to login."
+        );
+      }
+
       clearEncryptionKey();
 
       setEncryptionKey(access);
@@ -66,13 +77,13 @@ export const loginUser = createAsyncThunk(
       sessionStorage.setItem('userName', payload?.name || payload_a?.name || 'User');
       sessionStorage.setItem('userRole', appRole);
       sessionStorage.setItem('hrms_role', payload?.role || '');
-      sessionStorage.setItem('emp_code', employeecode || payload_a?.emp_code || '');
+      sessionStorage.setItem('emp_code', empCode);
       // sessionStorage.setItem('user_uuid', userUUID || employeecode || payload_a?.emp_code || '');
 
       // Store session data in sessionStorage
       if (payload_a) {
         Object.entries({
-          emp_code: employeecode || payload_a?.emp_code || '',
+          emp_code: empCode,
           department: payload_a?.department_name || '',
           department_id: payload_a?.department || '',
           rh: payload_a?.rh_name || payload_a?.reporting_head || '',
@@ -96,9 +107,9 @@ export const loginUser = createAsyncThunk(
       return {
         user: {
           // id: userUUID || employeecode || payload_a?.emp_code || '',
-          id: employeecode || payload_a?.emp_code || '',
+          id: empCode,
           // user_uuid: userUUID,
-          emp_code: employeecode || payload_a?.emp_code || '',
+          emp_code: empCode,
           email: payload?.email || '',
           name: payload?.name || payload_a?.name || 'User',
           role: appRole,
