@@ -24,6 +24,7 @@ import { IMAGE_URL } from "../../services/api";
 // --- AI USER GUIDE (removable) ---
 // To remove: delete this import + <AiUserGuide /> below, then delete src/features/userGuide/
 import AiUserGuide from "../../features/userGuide";
+import { initPlannerReminder, stopPlannerReminder } from "../../utils/plannerReminder";
 
 const ThemeToggle = () => {
   const dispatch = useDispatch();
@@ -86,6 +87,18 @@ const Layout = () => {
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  // Daily planner / worklog browser reminder (frontend-only)
+  useEffect(() => {
+    if (!user?.emp_code) {
+      stopPlannerReminder();
+      return undefined;
+    }
+    initPlannerReminder(user);
+    // Do not clear the timer on re-render/unmount — that cancelled 12:30 fires.
+    // Timer is cleared only on logout (no emp_code above).
+    return undefined;
+  }, [user?.emp_code, user?.role]);
 
   const getPageTitle = () => {
     const path = location.pathname;

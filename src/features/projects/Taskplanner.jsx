@@ -16,6 +16,7 @@ import MultiWorkLogModal from "./MultilogModal";
 import UpdateGroupModal from "./UpdateGroupModal";
 import { saveDailyWorkplan, updateDailyWorkplan, saveDailyWorkLogBulk } from "../tasks/taskSlice";
 import { applyUserProjectVisibility } from "../../constants/projectSources";
+import { syncPlannerPlanFlag, localYmd } from "../../utils/plannerReminder";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -886,6 +887,15 @@ const TaskPlanner = () => {
     const todaysPlannedTasks = (todaysGroup?.tasks || []).filter(
         (t) => !t.is_unplanned && t.entry_type !== "manual"
     );
+
+    useEffect(() => {
+        if (!user?.emp_code) return;
+        syncPlannerPlanFlag({
+            date: localYmd(),
+            hasPlan: todaysPlannedTasks.length > 0,
+        });
+    }, [user?.emp_code, todaysPlannedTasks.length]);
+
     const isEdit = (() => {
         if (!todaysPlannedTasks.length) return false;
         const first = [...todaysPlannedTasks].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))[0];
