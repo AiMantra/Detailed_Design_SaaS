@@ -627,7 +627,9 @@ export async function runAgent(user, intent) {
 
   if (intent.type === "all_projects_report") {
     const { dateRange, typeLabel, logs, projects } = await fetchPeriodWorklogs(user, intent);
-    const report = buildWeeklyTimeLogReport(logs, dateRange, projects);
+    const report = buildWeeklyTimeLogReport(logs, dateRange, projects, {
+      includeAllDepartments: !typeLabel && !isAimantraOnlyUser() && !isSaptagonOnlyUser(),
+    });
     if (typeLabel) {
       report.title = `Weekly Project Time Log Summary (${typeLabel})`;
       report.brand = `aimantra agent — ${typeLabel}`;

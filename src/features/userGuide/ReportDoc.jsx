@@ -61,7 +61,7 @@ function downloadWeeklyDoc(doc) {
   const sourceGroups = (doc.sourceGroups?.length
     ? doc.sourceGroups
     : [{ label: "All projects", projectRows: doc.projectRows || [], kpis: doc.kpis || {} }]
-  ).filter((g) => (g.projectRows || []).length > 0 || (g.kpis?.projects ?? 0) > 0);
+  );
 
   const sourceSummary =
     sourceGroups.length > 1
@@ -425,9 +425,7 @@ function WeeklyReportView({ doc, fullPage }) {
         </div>
 
         {(() => {
-          const typedGroups = (doc.sourceGroups || []).filter(
-            (g) => (g.projectRows || []).length > 0 || (g.kpis?.projects ?? 0) > 0
-          );
+          const typedGroups = doc.sourceGroups || [];
           if (typedGroups.length <= 1) return null;
           return (
           <div>

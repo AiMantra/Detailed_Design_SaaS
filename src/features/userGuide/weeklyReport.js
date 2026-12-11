@@ -41,6 +41,7 @@ const REPORT_SOURCE_LABELS = {
   [REPORT_GROUP_IDS.HR_SAPTAGON]: "HR — Saptagon",
   [PROJECT_SOURCE_IDS.DPR]: "DPR",
   [REPORT_GROUP_IDS.DPR_FLS]: "DPR — FLS",
+  [PROJECT_SOURCE_IDS.INTERNAL]: "Admin Civilmantra",
 };
 
 export function reportSourceLabel(sourceId) {
@@ -104,8 +105,20 @@ export function resolveReportGroupId(sourceId, meta, code = "", name = "", extra
   return sid;
 }
 
-function groupProjectRowsBySource(projectRows) {
+function groupProjectRowsBySource(projectRows, { includeAllDepartments = false } = {}) {
   const map = new Map();
+  if (includeAllDepartments) {
+    REPORT_SOURCE_ORDER.forEach((id) => {
+      map.set(id, {
+        sourceId: id,
+        label: reportSourceLabel(id),
+        rows: [],
+        totalLogs: 0,
+        totalHoursNum: 0,
+        employeeKeys: new Set(),
+      });
+    });
+  }
   (projectRows || []).forEach((row) => {
     const sourceId = row.reportGroupId || row.sourceId || "";
     if (!map.has(sourceId)) {
@@ -133,9 +146,8 @@ function groupProjectRowsBySource(projectRows) {
     if (!REPORT_SOURCE_ORDER.includes(id)) ordered.push(group);
   });
 
-  // Only include departments/types that actually have projects in this report
   return ordered
-    .filter((group) => (group.rows || []).length > 0)
+    .filter((group) => includeAllDepartments || (group.rows || []).length > 0)
     .map((group) => ({
       sourceId: group.sourceId,
       label: group.label,
@@ -517,7 +529,12 @@ export function filterWorklogsForSource(data, projects, sourceId) {
 /**
  * Build ConsaiAI-style weekly project time log summary from employee worklogs.
  */
-export function buildWeeklyTimeLogReport(data, dateRange, projectMetaList = []) {
+export function buildWeeklyTimeLogReport(
+  data,
+  dateRange,
+  projectMetaList = [],
+  { includeAllDepartments = false } = {}
+) {
   const results = data?.results || (Array.isArray(data) ? data : []);
   const start = dateRange?.start_date;
   const end = dateRange?.end_date;
@@ -613,7 +630,7 @@ export function buildWeeklyTimeLogReport(data, dateRange, projectMetaList = []) 
       employeeKeys: [...p.employees],
     }));
 
-  const sourceGroups = groupProjectRowsBySource(projectRows);
+  const sourceGroups = groupProjectRowsBySource(projectRows, { includeAllDepartments });
 
   const overviewDates = dayColumns.length ? dayColumns : [...byDay.keys()].sort();
   const dayRows = overviewDates.map((d) => {
