@@ -12,8 +12,6 @@ import {
   guideGetRework,
   guideGetSubactivity,
   guideGetTaskPlanners,
-  guideGetEmployeeReport,
-  guideListAllProjects,
   guideListProjectsForWeeklyReport,
   clientDisplayName,
 } from "./guideApi";
@@ -31,7 +29,6 @@ import {
   getProjectSourceId,
   isAimantraSubcompanyEmployee,
   isSaptagonSubcompanyEmployee,
-  applyUserProjectVisibility,
 } from "../../constants/projectSources";
 
 function pad(n) {
@@ -310,6 +307,14 @@ function filterWorklogsByProjects(data, projects) {
   };
 }
 
+function filterWorklogsToEmployee(data, empCode) {
+  const asked = String(empCode || "").trim().toUpperCase();
+  const results = (data?.results || []).filter(
+    (emp) => String(emp.user_id || emp.emp_code || emp.employee_code || "").trim().toUpperCase() === asked
+  );
+  return { ...data, results, total_users: results.length };
+}
+
 async function fetchPeriodWorklogs(user, intent) {
   const dateRange = intent.dateRange || rangeLastWeek();
   const source_id = isAimantraOnlyUser()
@@ -320,7 +325,9 @@ async function fetchPeriodWorklogs(user, intent) {
     start_date: dateRange.start_date,
     end_date: dateRange.end_date,
   };
-  if (user?.role === "USER" && user?.emp_code) filters.user_id = user.emp_code;
+  const empCode =
+    user?.role === "USER" && user?.emp_code ? user.emp_code : intent.emp_code || null;
+  if (empCode) filters.user_id = empCode;
 
   const [rawLogs, projects] = await Promise.all([
     guideGetEmployeeWorklogs(filters),
@@ -328,6 +335,7 @@ async function fetchPeriodWorklogs(user, intent) {
   ]);
 
   let logs = source_id ? filterWorklogsForSource(rawLogs, projects, source_id) : rawLogs;
+  if (empCode) logs = filterWorklogsToEmployee(logs, empCode);
   if (isAimantraOnlyUser()) {
     logs = filterWorklogsToSubcompanyEmployees(logs, isAimantraSubcompanyEmployee);
   }
@@ -335,7 +343,7 @@ async function fetchPeriodWorklogs(user, intent) {
     logs = filterWorklogsByProjects(logs, projects);
     logs = filterWorklogsToSubcompanyEmployees(logs, isSaptagonSubcompanyEmployee);
   }
-  return { dateRange, source_id, typeLabel, logs, projects };
+  return { dateRange, source_id, typeLabel, logs, projects, empCode };
 }
 
 const STOP = new Set([
@@ -369,6 +377,7 @@ function findCode(text) {
   const cleaned = stripDates(text);
   const patterns = [
     // Explicit labels only — avoid "project report …" capturing "report"
+    /\b(?:project\s*code|emp(?:loyee)?\s*code|code|emp(?:loyee)?)[:\s#-]+([A-Za-z0-9][A-Za-z0-9_-]{0,16})\b/i,
     /\b(?:project\s*code|emp(?:loyee)?\s*code|code|emp(?:loyee)?)[:\s#-]+([A-Za-z0-9][A-Za-z0-9 _-]{0,16})/i,
     /\b([A-Za-z]{1,6}\s+\d{2,6})\b/,
     /\b([A-Za-z]{1,6}-\d{2,6})\b/,
@@ -466,6 +475,20 @@ export function parseUserMessage(text, user = {}, pending = null) {
     };
   }
 
+  // Whole department: "aimantra employee report from … to …", "dpr all employees last month"
+  if (
+    source_id &&
+    !code &&
+    !/\bme\b/i.test(lower) &&
+    /\b(employees?|emp|department|dept|team|staff)\b/i.test(lower)
+  ) {
+    return {
+      type: "employee_history_report",
+      dateRange: dateRange || rangeLastWeek(),
+      source_id,
+    };
+  }
+
   // Employee engagement history (all types in one table)
   if (
     /\b(employee\s+history|engagement\s+report|history\s+report|where\s+(all\s+)?employees?\b|employees?\s+engaged)\b/i.test(
@@ -476,6 +499,7 @@ export function parseUserMessage(text, user = {}, pending = null) {
       type: "employee_history_report",
       dateRange: dateRange || rangeLastWeek(),
       source_id,
+      ...(code ? { emp_code: code } : {}),
     };
   }
 
@@ -502,8 +526,10 @@ export function parseUserMessage(text, user = {}, pending = null) {
     };
   }
 
+  const mentionsEmployee = /\b(employees?|emp)\b/i.test(lower);
+
   // Single project
-  if (code && /\b(project|report|summary|details|worklog)\b/i.test(lower)) {
+  if (code && !mentionsEmployee && /\b(project|report|summary|details|worklog)\b/i.test(lower)) {
     return {
       type: /\b(report|summary|worklog|hours)\b/i.test(lower) ? "project_report" : "project",
       idOrCode: code,
@@ -512,7 +538,7 @@ export function parseUserMessage(text, user = {}, pending = null) {
   }
 
   // Employee
-  if (/\bemployee\b|\bwork\s*log\b|\btimelog\b|^emp\b/i.test(lower)) {
+  if (mentionsEmployee || /\bwork\s*log\b|\btimelog\b/i.test(lower)) {
     const emp = code || (/\bme\b/i.test(lower) ? user.emp_code : null) || (user.role === "USER" ? user.emp_code : null);
     if (!emp) {
       return {
@@ -599,8 +625,11 @@ export async function runAgent(user, intent) {
       "**One project**",
       "→ Type: project report D1342 last week",
       "",
-      "**Employee worklog**",
-      "→ Type: employee EMP001 last week",
+      "**Employee report** (download as Excel)",
+      "→ Type: employee EMP001 from 2026-11-01 to 2026-11-30",
+      "",
+      "**Department employee report** (all employees, download as Excel)",
+      "→ Type: aimantra employees from 2026-11-01 to 2026-11-30 · dpr employee report last month",
       "",
       "Dates: today · yesterday · on 2026-11-11 · last week · from 2026-09-01 to 2026-09-08",
     ]);
@@ -643,11 +672,28 @@ export async function runAgent(user, intent) {
   }
 
   if (intent.type === "employee_history_report") {
-    const { dateRange, typeLabel, logs, projects } = await fetchPeriodWorklogs(user, intent);
+    const { dateRange, typeLabel, logs, projects, empCode } = await fetchPeriodWorklogs(user, intent);
     const report = buildEmployeeHistoryReport(logs, dateRange, projects);
+    const period = `${dateRange.start_date}_to_${dateRange.end_date}`;
+    report.scopeLabel = typeLabel || "All departments";
+
+    if (empCode) {
+      const name = report.employeeSummary?.[0]?.empName;
+      const who = name && name !== empCode ? `${empCode} — ${name}` : empCode;
+      report.title = `Employee Report — ${who}`;
+      report.brand = "aimantra agent — Employee Report";
+      report.scopeLabel = typeLabel ? `${who} (${typeLabel} only)` : who;
+      report.downloadName = `Employee_Report_${empCode}_${period}`;
+      if (!report.rows?.length) {
+        report.emptyMessage = `No worklogs found for ${empCode} in this period.`;
+      }
+      return report;
+    }
+
     if (typeLabel) {
-      report.title = `Employee Engagement History (${typeLabel})`;
+      report.title = `${typeLabel} — Employee Report`;
       report.brand = `aimantra agent — ${typeLabel}`;
+      report.downloadName = `${typeLabel.replace(/[^A-Za-z0-9]+/g, "_")}_Employee_Report_${period}`;
     }
     if (!report.rows?.length) {
       report.emptyMessage = typeLabel
@@ -773,95 +819,11 @@ export async function runAgent(user, intent) {
   }
 
   if (intent.type === "employee" || intent.type === "employee_report") {
-    const dateRange = intent.dateRange || rangeLastWeek();
-    if (intent.type === "employee_report") {
-      const data = await guideGetEmployeeReport(intent.emp_code);
-      let projects = data?.projects || data?.results || [];
-      if (isAimantraOnlyUser() || isSaptagonOnlyUser()) {
-        projects = applyUserProjectVisibility(projects);
-        const aimantraUsers = (data?.users || data?.employees || []).some(isAimantraSubcompanyEmployee);
-        if (
-          isAimantraOnlyUser() &&
-          data?.subcompany_id &&
-          !isAimantraSubcompanyEmployee(data) &&
-          !aimantraUsers
-        ) {
-          return textResult("Aimantra employees only", [
-            `Employee ${intent.emp_code} is not in the Aimantra sub-company.`,
-          ]);
-        }
-      }
-      return {
-        kind: "document",
-        title: `Employee Report — ${intent.emp_code}`,
-        subtitle: dateRange.label,
-        meta: [
-          { label: "Employee", value: intent.emp_code },
-          { label: "Projects", value: String(projects.length) },
-          { label: "Scope", value: "aimantra agent" },
-        ],
-        sections: projects.slice(0, 15).map((p) => ({
-          heading: p.project_name || p.project_code || "Project",
-          bullets: (p.users || [])
-            .slice(0, 8)
-            .map((u) => `${u.name || u.emp_code}: ${u.total_time_spent || u.total_hours || "—"}`),
-        })),
-        downloadName: `Employee_Report_${intent.emp_code}`,
-      };
-    }
-
-    let data = await guideGetEmployeeWorklogs({
-      user_id: intent.emp_code,
-      start_date: dateRange.start_date,
-      end_date: dateRange.end_date,
+    return runAgent(user, {
+      ...intent,
+      type: "employee_history_report",
+      dateRange: intent.dateRange || rangeLastWeek(),
     });
-    if (isAimantraOnlyUser()) {
-      const aimantraProjects = await guideListAllProjects(user, {
-        source_id: PROJECT_SOURCE_IDS.AIMANTRA,
-      }).catch(() => []);
-      data = filterWorklogsToSubcompanyEmployees(
-        filterWorklogsByProjects(data, aimantraProjects),
-        isAimantraSubcompanyEmployee
-      );
-      const asked = String(intent.emp_code || "").trim().toUpperCase();
-      const inResults = (data.results || []).some(
-        (emp) => String(emp.user_id || emp.emp_code || "").trim().toUpperCase() === asked
-      );
-      const hasSub = (data.results || []).some((emp) => emp.subcompany_id || emp.sub_company_id);
-      if (hasSub && !inResults) {
-        return textResult("Aimantra employees only", [
-          `Employee ${intent.emp_code} is not in the Aimantra sub-company.`,
-        ]);
-      }
-    }
-    const results = data?.results || [];
-    const lines = [];
-    results.forEach((u) => {
-      lines.push(
-        `${u.user_name || u.user_id}: ${u.total_worklogs ?? u.worklogs?.length ?? 0} logs · ${u.total_hours ?? "—"} hrs`
-      );
-      (u.worklogs || []).slice(0, 12).forEach((w) => {
-        lines.push(
-          `  ${w.date || "—"} · ${w.project || "—"} / ${w.activity || "—"} / ${w.subactivity || "—"} · ${w.hours ?? "—"}h`
-        );
-      });
-    });
-    if (!lines.length) lines.push("No worklogs for this employee in the selected period.");
-
-    return {
-      kind: "document",
-      title: `Employee Worklog — ${intent.emp_code}`,
-      subtitle: `${dateRange.label} (${dateRange.start_date} → ${dateRange.end_date})`,
-      meta: [
-        { label: "Employee", value: intent.emp_code },
-        { label: "Period", value: `${dateRange.label} (${dateRange.start_date} → ${dateRange.end_date})` },
-        { label: "Total hours", value: String(data?.total_hours ?? "—") },
-        { label: "Total worklogs", value: String(data?.total_worklogs ?? "—") },
-        { label: "Scope", value: "aimantra agent" },
-      ],
-      sections: [{ heading: "Entries", bullets: lines }],
-      downloadName: `Employee_Worklog_${intent.emp_code}_${dateRange.start_date}`,
-    };
   }
 
   if (intent.type === "rework") {

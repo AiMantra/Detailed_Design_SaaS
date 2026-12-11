@@ -1,5 +1,6 @@
 import { Fragment } from "react";
-import { Download, FileText } from "lucide-react";
+import { Download, FileSpreadsheet, FileText } from "lucide-react";
+import { downloadEmployeeReportExcel } from "./reportExcel";
 
 function escapeHtml(s) {
   return String(s ?? "")
@@ -663,7 +664,16 @@ function EmployeeHistoryView({ doc, fullPage }) {
         )}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-slate-600 bg-[#252a31] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 border-t border-slate-600 bg-[#252a31] px-3.5 py-2.5">
+        <button
+          type="button"
+          disabled={!doc.rows?.length}
+          onClick={() => downloadEmployeeReportExcel(doc)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+        >
+          <FileSpreadsheet size={12} />
+          Download Excel
+        </button>
         <button
           type="button"
           onClick={() => downloadReportDoc(doc)}
@@ -672,7 +682,7 @@ function EmployeeHistoryView({ doc, fullPage }) {
           <Download size={12} />
           Download .doc
         </button>
-        <p className="text-[9px] text-slate-500">Date, emp code, name, project, hours for the selected range</p>
+        <p className="text-[9px] text-slate-500">Excel: Summary · Day-wise · Details sheets</p>
       </div>
     </div>
   );

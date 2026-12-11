@@ -326,6 +326,8 @@ export default function AiUserGuide() {
   const [rangeError, setRangeError] = useState("");
   const [dayError, setDayError] = useState("");
   const [weekPickerOpen, setWeekPickerOpen] = useState(false);
+  const [empReportDept, setEmpReportDept] = useState("all");
+  const [empReportCode, setEmpReportCode] = useState("");
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const msgId = useRef(0);
@@ -410,6 +412,32 @@ export default function AiUserGuide() {
     });
   };
 
+  const runEmployeeReportFromPanel = () => {
+    if (loading) return;
+    if (!customRangeValid) {
+      setRangeError("From date must be on or before To date.");
+      return;
+    }
+    const dateRange = pickedCustomRange();
+    const empCode = empReportCode.trim();
+    const sourceId = empReportDept === "all" ? undefined : PROJECT_TYPE_SOURCE_IDS[empReportDept];
+    const deptLabel =
+      empReportDept === "all"
+        ? "All departments"
+        : getVisibleProjectTypeFilterOptions().find((o) => o.value === empReportDept)?.label || empReportDept;
+    const who = empCode ? `employee ${empCode}` : "all employees";
+    executeIntent(
+      {
+        type: "employee_history_report",
+        dateRange,
+        source_id: sourceId,
+        sourceLocked: true,
+        ...(empCode ? { emp_code: empCode } : {}),
+      },
+      `Employee report — ${who} · ${deptLabel} · ${dateRange.start_date} to ${dateRange.end_date}`
+    );
+  };
+
   const runPickedRange = (type, label) => {
     if (!customRangeValid) {
       setRangeError("From date must be on or before To date.");
@@ -434,7 +462,6 @@ export default function AiUserGuide() {
   const singleDayRange = useMemo(() => rangeOneDay(singleDay || todayYmd), [singleDay, todayYmd]);
 
   const selectedSourceId = PROJECT_TYPE_SOURCE_IDS[filterProjectType] || null;
-
   const withSource = useCallback(
     (intent) => {
       if (!intent) return intent;
@@ -457,6 +484,7 @@ export default function AiUserGuide() {
 
   const applyReportSource = useCallback(
     (intent) => {
+      if (intent?.sourceLocked) return intent;
       if (
         intent?.type === "all_projects_report" ||
         intent?.type === "employee_history_report" ||
@@ -513,6 +541,8 @@ export default function AiUserGuide() {
     setRangeError("");
     setDayError("");
     setWeekPickerOpen(false);
+    setEmpReportDept("all");
+    setEmpReportCode("");
     setQuery("");
   }, []);
 
@@ -993,13 +1023,49 @@ export default function AiUserGuide() {
         >
           Run report
         </button>
+      </div>
+
+      <div className="aimantra-card rounded-2xl p-3.5">
+        <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-500">
+          Employee report
+        </p>
+        <p className="mb-2 text-[10.5px] text-zinc-500">
+          Uses the custom range above. Leave emp code empty for all employees.
+        </p>
+        <label className="block text-[11px] text-zinc-500">
+          Department
+          <select
+            value={empReportDept}
+            onChange={(e) => setEmpReportDept(e.target.value)}
+            className="mt-1 w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-[12px] text-zinc-100 focus:border-teal-400/40 focus:outline-none [color-scheme:dark]"
+          >
+            {getVisibleProjectTypeFilterOptions().map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.value === "all" ? "All departments" : opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="mt-2 block text-[11px] text-zinc-500">
+          Emp code
+          <input
+            type="text"
+            value={empReportCode}
+            onChange={(e) => setEmpReportCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") runEmployeeReportFromPanel();
+            }}
+            placeholder="e.g. EMP001 (optional)"
+            className="mt-1 w-full rounded-xl border border-white/[0.08] bg-black/30 px-3 py-2 text-[12px] text-zinc-100 placeholder:text-zinc-600 focus:border-teal-400/40 focus:outline-none"
+          />
+        </label>
         <button
           type="button"
           disabled={loading || !customRangeValid || Boolean(rangeError)}
-          onClick={() => runPickedRange("employee_history_report", "Generate employee engagement history")}
-          className="mt-2 w-full rounded-xl border border-white/[0.12] bg-white/[0.04] px-3 py-2.5 text-[12.5px] font-semibold text-zinc-100 disabled:opacity-40"
+          onClick={runEmployeeReportFromPanel}
+          className="aimantra-send mt-3 w-full rounded-xl px-3 py-2.5 text-[12.5px] font-semibold disabled:opacity-40"
         >
-          Run history
+          {empReportCode.trim() ? "Run employee report" : "Run all-employees report"}
         </button>
       </div>
 
