@@ -14,7 +14,7 @@ import { taskPlannerService } from "../services/taskPlannerService";
 export const REMINDER_HOUR = 17;
 export const REMINDER_MINUTE = 30;
 
-const SW_URL = "/planner-reminder-sw.js";
+const SW_URL = "/planner-reminder-sw.js?v=2";
 const LS_KEY = "plannerReminderMeta";
 const LEADER_KEY = "plannerReminderLeader";
 const TIMER_KEY = "__plannerReminderTimerId";
@@ -341,17 +341,30 @@ async function showDesktopNotification(title, body, url, hasPlan) {
   }
 }
 
-async function showReminder(user, hasPlan, { desktop = true } = {}) {
+async function showReminder(user, hasPlan, { desktop = true, banner = true } = {}) {
   const { url, body, title } = reminderCopy(user, hasPlan);
-  showInAppBanner(title, body, url);
+  const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+
+  // OS notification is what other Chrome tabs / other apps can see.
+  // Prefer desktop when this tab is in the background.
   let desktopShown = false;
-  if (desktop) {
+  if (desktop || hidden) {
     desktopShown = await showDesktopNotification(title, body, url, hasPlan);
   }
+
+  // In-app card only helps on this project tab
+  if (banner && !hidden) {
+    showInAppBanner(title, body, url);
+  } else if (banner && hidden && !desktopShown) {
+    // Fallback if permission blocked — banner waits until user returns
+    showInAppBanner(title, body, url);
+  }
+
   console.info("[plannerReminder] fired", {
     hasPlan,
     body,
     desktopShown,
+    hidden,
     permission: typeof Notification !== "undefined" ? Notification.permission : "n/a",
     visibility: document.visibilityState,
     tab: tabId(),
@@ -390,6 +403,18 @@ function clearPageTimer() {
   }
 }
 
+
+function postScheduleToSw(payload) {
+  getRegistration()
+    .then(async (reg) => {
+      if (!reg) return;
+      await navigator.serviceWorker.ready;
+      const worker = reg.active || reg.waiting || reg.installing;
+      worker?.postMessage({ type: "SCHEDULE", payload });
+    })
+    .catch(() => {});
+}
+
 function schedulePageAndSw(user) {
   clearPageTimer();
   window[USER_KEY] = user;
@@ -418,23 +443,14 @@ function schedulePageAndSw(user) {
       });
   }, delayMs);
 
-  getRegistration()
-    .then(async (reg) => {
-      if (!reg || !isLeader()) return;
-      await navigator.serviceWorker.ready;
-      const worker = reg.active || reg.waiting || reg.installing;
-      worker?.postMessage({
-        type: "SCHEDULE",
-        payload: {
-          delayMs,
-          today,
-          hasPlan,
-          planUrl: "/task-planner",
-          worklogUrl: worklogPathForRole(user?.role),
-        },
-      });
-    })
-    .catch(() => { });
+  postScheduleToSw({
+    delayMs,
+    fireAt: fireAt.getTime(),
+    today,
+    hasPlan,
+    planUrl: "/task-planner",
+    worklogUrl: worklogPathForRole(user?.role),
+  });
 
   console.info(
     `[plannerReminder] scheduled for ${fireAt.toLocaleTimeString()} (in ${Math.round(delayMs / 1000)}s) ${SCHEDULE_VERSION} leader=${tabId()}`
@@ -471,13 +487,51 @@ function bindMultiTabHandlers() {
     if (!u?.emp_code) return;
     if (document.visibilityState && document.visibilityState !== "visible") return;
     claimLeadership();
+
+    // Catch-up if reminder was missed while this tab was backgrounded
+    const now = new Date();
+    const todayTarget = new Date();
+    todayTarget.setHours(REMINDER_HOUR, REMINDER_MINUTE, 0, 0);
+    const latest = readMeta();
+    const already =
+      latest.lastNotifiedDate === localYmd() &&
+      latest.scheduleVersion === SCHEDULE_VERSION;
+    if (now >= todayTarget && !already) {
+      fireReminder(u)
+        .catch((err) => console.warn("[plannerReminder] catch-up on focus", err))
+        .finally(() => schedulePageAndSw(u));
+      return;
+    }
     schedulePageAndSw(u);
+  };
+
+  const onGoBackground = () => {
+    const u = window[USER_KEY];
+    if (!u?.emp_code) return;
+    // Re-arm SW immediately before Chrome freezes this tab's timers
+    const delayMs = msUntilNextReminder();
+    const meta = readMeta();
+    const today = localYmd();
+    postScheduleToSw({
+      delayMs,
+      fireAt: Date.now() + delayMs,
+      today,
+      hasPlan: meta.planDate === today ? Boolean(meta.hasPlan) : false,
+      planUrl: "/task-planner",
+      worklogUrl: worklogPathForRole(u?.role),
+    });
+    console.info("[plannerReminder] background — SW re-armed for OS notification");
   };
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") onBecomeActive();
+    else onGoBackground();
   });
   window.addEventListener("focus", onBecomeActive);
+  window.addEventListener("pagehide", onGoBackground);
+  window.addEventListener("blur", () => {
+    if (document.visibilityState === "hidden") onGoBackground();
+  });
 
   window[HEARTBEAT_KEY] = setInterval(() => {
     if (!window[USER_KEY]) return;
@@ -516,14 +570,20 @@ function bindMultiTabHandlers() {
         readMeta().lastNotifiedDate === today &&
         readMeta().scheduleVersion === SCHEDULE_VERSION;
 
-      if (!already && u && isLeader()) {
-        if (tryClaimFireSlot()) {
-          const meta = readMeta();
-          const hasPlan = meta.planDate === today ? Boolean(meta.hasPlan) : false;
-          showReminder(u, hasPlan, { desktop: false }).catch(() => { });
-          getChannel()?.postMessage({ type: "REMINDER_SHOWN", today, hasPlan });
+      if (!already && tryClaimFireSlot()) {
+        const meta = readMeta();
+        const hasPlan =
+          event.data.hasPlan != null
+            ? Boolean(event.data.hasPlan)
+            : meta.planDate === today
+              ? Boolean(meta.hasPlan)
+              : false;
+        // SW already showed the OS notification — banner only on open project tabs
+        if (u) {
+          showReminder(u, hasPlan, { desktop: false, banner: true }).catch(() => {});
         }
-      } else {
+        getChannel()?.postMessage({ type: "REMINDER_SHOWN", today, hasPlan });
+      } else if (already) {
         writeMeta({ lastNotifiedDate: today, scheduleVersion: SCHEDULE_VERSION });
       }
 

@@ -1,8 +1,15 @@
-/* Planner / worklog daily reminder — frontend only (no push server) */
+/* Planner / worklog daily reminder — frontend only (no push server).
+ *
+ * Chrome kills long setTimeouts in sleeping SWs. We store an absolute fireAt
+ * and re-arm with short wakeups so the OS notification can still appear while
+ * the user is on another Chrome tab (as long as this SW stays registered and
+ * the browser has not fully frozen the worker).
+ */
 
 const STATE_KEY = "plannerReminderState";
+const SCHEDULE_KEY = "plannerReminderSchedule";
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
@@ -13,7 +20,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   const data = event.data || {};
   if (data.type === "SYNC_STATE") {
-    event.waitUntil(saveState(data.payload));
+    event.waitUntil(saveState(STATE_KEY, data.payload));
     return;
   }
   if (data.type === "SCHEDULE") {
@@ -45,33 +52,102 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 let scheduleTimer = null;
+const WAKE_MS = 45000;
 
 async function scheduleFromPayload(payload = {}) {
   const delayMs = Number(payload.delayMs);
-  if (!Number.isFinite(delayMs) || delayMs < 0) return;
+  const fireAt =
+    Number(payload.fireAt) ||
+    (Number.isFinite(delayMs) ? Date.now() + Math.max(0, delayMs) : NaN);
+  if (!Number.isFinite(fireAt)) return;
 
+  await saveState(SCHEDULE_KEY, {
+    fireAt,
+    today: payload.today || localYmd(),
+    hasPlan: Boolean(payload.hasPlan),
+    planUrl: payload.planUrl || "/task-planner",
+    worklogUrl: payload.worklogUrl || "/task-planner",
+    title: payload.title || "Time Sheet",
+  });
+
+  armWakeTimer();
+}
+
+function clearWakeTimer() {
   if (scheduleTimer) {
     clearTimeout(scheduleTimer);
     scheduleTimer = null;
   }
+}
 
-  scheduleTimer = setTimeout(async () => {
-    scheduleTimer = null;
-    const state = await loadState();
-    const today = payload.today || localYmd();
-    const hasPlan =
-      state?.date === today ? Boolean(state.hasPlan) : Boolean(payload.hasPlan);
-    await showReminderNotification({
-      hasPlan,
-      url: hasPlan
-        ? payload.planUrl || "/task-planner"
-        : payload.worklogUrl || "/task-planner",
-    });
-    const clientsArr = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    clientsArr.forEach((client) => {
-      client.postMessage({ type: "REMINDER_FIRED", today });
-    });
-  }, delayMs);
+function armWakeTimer() {
+  clearWakeTimer();
+  eventWaitUntil(tickSchedule());
+}
+
+function eventWaitUntil(promise) {
+  // Outside an extendable event, just run the promise.
+  Promise.resolve(promise).catch((err) => {
+    console.warn("[planner-reminder-sw] tick failed", err);
+  });
+}
+
+async function tickSchedule() {
+  const schedule = await loadState(SCHEDULE_KEY);
+  if (!schedule?.fireAt) return;
+
+  const remaining = Number(schedule.fireAt) - Date.now();
+  if (remaining > WAKE_MS + 500) {
+    clearWakeTimer();
+    scheduleTimer = setTimeout(() => {
+      scheduleTimer = null;
+      eventWaitUntil(tickSchedule());
+    }, WAKE_MS);
+    return;
+  }
+
+  if (remaining > 0) {
+    clearWakeTimer();
+    scheduleTimer = setTimeout(() => {
+      scheduleTimer = null;
+      eventWaitUntil(fireFromSchedule());
+    }, remaining);
+    return;
+  }
+
+  await fireFromSchedule();
+}
+
+async function fireFromSchedule() {
+  clearWakeTimer();
+  const schedule = await loadState(SCHEDULE_KEY);
+  if (!schedule?.fireAt) return;
+
+  // Clear schedule first so we don't double-fire on wake races
+  await saveState(SCHEDULE_KEY, null);
+
+  const state = await loadState(STATE_KEY);
+  const today = schedule.today || localYmd();
+  const hasPlan =
+    state?.date === today ? Boolean(state.hasPlan) : Boolean(schedule.hasPlan);
+  const url = hasPlan
+    ? schedule.planUrl || "/task-planner"
+    : schedule.worklogUrl || "/task-planner";
+
+  await showReminderNotification({
+    hasPlan,
+    url,
+    title: schedule.title || "Time Sheet",
+    tag: `planner-daily-reminder-${Date.now()}`,
+  });
+
+  const clientsArr = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  });
+  clientsArr.forEach((client) => {
+    client.postMessage({ type: "REMINDER_FIRED", today, hasPlan });
+  });
 }
 
 async function showReminderNotification(payload = {}) {
@@ -103,7 +179,7 @@ function localYmd() {
 
 function openDb() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open("planner-reminder-db", 1);
+    const req = indexedDB.open("planner-reminder-db", 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains("kv")) {
@@ -115,21 +191,22 @@ function openDb() {
   });
 }
 
-async function saveState(payload) {
+async function saveState(key, payload) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction("kv", "readwrite");
-    tx.objectStore("kv").put(payload || {}, STATE_KEY);
+    if (payload == null) tx.objectStore("kv").delete(key);
+    else tx.objectStore("kv").put(payload, key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
 }
 
-async function loadState() {
+async function loadState(key) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction("kv", "readonly");
-    const req = tx.objectStore("kv").get(STATE_KEY);
+    const req = tx.objectStore("kv").get(key);
     req.onsuccess = () => resolve(req.result || null);
     req.onerror = () => reject(req.error);
   });
