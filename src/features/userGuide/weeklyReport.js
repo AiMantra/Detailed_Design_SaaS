@@ -105,10 +105,15 @@ export function resolveReportGroupId(sourceId, meta, code = "", name = "", extra
   return sid;
 }
 
-function groupProjectRowsBySource(projectRows, { includeAllDepartments = false } = {}) {
+function groupProjectRowsBySource(
+  projectRows,
+  { includeAllDepartments = false, excludeSourceIds = [] } = {}
+) {
+  const excluded = new Set((excludeSourceIds || []).map(String).filter(Boolean));
   const map = new Map();
   if (includeAllDepartments) {
     REPORT_SOURCE_ORDER.forEach((id) => {
+      if (excluded.has(String(id))) return;
       map.set(id, {
         sourceId: id,
         label: reportSourceLabel(id),
@@ -121,6 +126,7 @@ function groupProjectRowsBySource(projectRows, { includeAllDepartments = false }
   }
   (projectRows || []).forEach((row) => {
     const sourceId = row.reportGroupId || row.sourceId || "";
+    if (excluded.has(String(sourceId)) || excluded.has(String(row.sourceId || ""))) return;
     if (!map.has(sourceId)) {
       map.set(sourceId, {
         sourceId,
@@ -491,21 +497,7 @@ function isLeaveOrHolidayLog(w) {
   );
 }
 
-/** Keep logs that belong to a project type even when the name/code does not exactly match the list. */
-export function filterWorklogsForSource(data, projects, sourceId) {
-  if (!sourceId) return data;
-  const resultsIn = data?.results || [];
-  const lookups = lookupsForReport(projects, resultsIn);
-  const results = resultsIn
-    .map((emp) => {
-      const worklogs = (emp.worklogs || []).filter((w) => {
-        if (!isCountableWorklog(w)) return false;
-        return resolveWorklogProject(w, lookups).sourceId === String(sourceId);
-      });
-      return { ...emp, worklogs };
-    })
-    .filter((emp) => (emp.worklogs || []).length);
-
+function summarizeFilteredWorklogs(data, results) {
   let total_worklogs = 0;
   let total_hours = 0;
   results.forEach((emp) => {
@@ -526,6 +518,44 @@ export function filterWorklogsForSource(data, projects, sourceId) {
   };
 }
 
+/** Keep logs that belong to a project type even when the name/code does not exactly match the list. */
+export function filterWorklogsForSource(data, projects, sourceId) {
+  if (!sourceId) return data;
+  const resultsIn = data?.results || [];
+  const lookups = lookupsForReport(projects, resultsIn);
+  const results = resultsIn
+    .map((emp) => {
+      const worklogs = (emp.worklogs || []).filter((w) => {
+        if (!isCountableWorklog(w)) return false;
+        return resolveWorklogProject(w, lookups).sourceId === String(sourceId);
+      });
+      return { ...emp, worklogs };
+    })
+    .filter((emp) => (emp.worklogs || []).length);
+
+  return summarizeFilteredWorklogs(data, results);
+}
+
+/** Drop logs whose project type is in excludeSourceIds (e.g. hide Aimantra for Civilmantra/Saptagon). */
+export function filterWorklogsExcludingSources(data, projects, excludeSourceIds = []) {
+  const excluded = new Set((excludeSourceIds || []).map(String).filter(Boolean));
+  if (!excluded.size) return data;
+  const resultsIn = data?.results || [];
+  const lookups = lookupsForReport(projects, resultsIn);
+  const results = resultsIn
+    .map((emp) => {
+      const worklogs = (emp.worklogs || []).filter((w) => {
+        if (!isCountableWorklog(w)) return false;
+        const sid = String(resolveWorklogProject(w, lookups).sourceId || "");
+        return !excluded.has(sid);
+      });
+      return { ...emp, worklogs };
+    })
+    .filter((emp) => (emp.worklogs || []).length);
+
+  return summarizeFilteredWorklogs(data, results);
+}
+
 /**
  * Build ConsaiAI-style weekly project time log summary from employee worklogs.
  */
@@ -533,7 +563,7 @@ export function buildWeeklyTimeLogReport(
   data,
   dateRange,
   projectMetaList = [],
-  { includeAllDepartments = false } = {}
+  { includeAllDepartments = false, excludeSourceIds = [] } = {}
 ) {
   const results = data?.results || (Array.isArray(data) ? data : []);
   const start = dateRange?.start_date;
@@ -630,7 +660,10 @@ export function buildWeeklyTimeLogReport(
       employeeKeys: [...p.employees],
     }));
 
-  const sourceGroups = groupProjectRowsBySource(projectRows, { includeAllDepartments });
+  const sourceGroups = groupProjectRowsBySource(projectRows, {
+    includeAllDepartments,
+    excludeSourceIds,
+  });
 
   const overviewDates = dayColumns.length ? dayColumns : [...byDay.keys()].sort();
   const dayRows = overviewDates.map((d) => {

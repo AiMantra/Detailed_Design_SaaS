@@ -20,12 +20,14 @@ import {
   buildEmployeeHistoryReport,
   buildEmployeeRosterReport,
   filterWorklogsForSource,
+  filterWorklogsExcludingSources,
 } from "./weeklyReport";
 import {
   PROJECT_SOURCE_IDS,
   PROJECT_TYPE_LABELS,
   isAimantraOnlyUser,
   isSaptagonOnlyUser,
+  canSeeAimantraProjects,
   getProjectSourceId,
   isAimantraSubcompanyEmployee,
   isSaptagonSubcompanyEmployee,
@@ -317,9 +319,16 @@ function filterWorklogsToEmployee(data, empCode) {
 
 async function fetchPeriodWorklogs(user, intent) {
   const dateRange = intent.dateRange || rangeLastWeek();
-  const source_id = isAimantraOnlyUser()
+  const hideAimantra = !canSeeAimantraProjects();
+  let source_id = isAimantraOnlyUser()
     ? PROJECT_SOURCE_IDS.AIMANTRA
     : intent.source_id || null;
+
+  // Civilmantra / Saptagon: never scope or show Aimantra
+  if (hideAimantra && String(source_id || "") === String(PROJECT_SOURCE_IDS.AIMANTRA)) {
+    source_id = null;
+  }
+
   const typeLabel = source_id ? PROJECT_TYPE_LABELS[source_id] : null;
   const filters = {
     start_date: dateRange.start_date,
@@ -336,6 +345,11 @@ async function fetchPeriodWorklogs(user, intent) {
 
   let logs = source_id ? filterWorklogsForSource(rawLogs, projects, source_id) : rawLogs;
   if (empCode) logs = filterWorklogsToEmployee(logs, empCode);
+
+  if (hideAimantra) {
+    logs = filterWorklogsExcludingSources(logs, projects, [PROJECT_SOURCE_IDS.AIMANTRA]);
+  }
+
   if (isAimantraOnlyUser()) {
     logs = filterWorklogsToSubcompanyEmployees(logs, isAimantraSubcompanyEmployee);
   }
@@ -343,7 +357,15 @@ async function fetchPeriodWorklogs(user, intent) {
     logs = filterWorklogsByProjects(logs, projects);
     logs = filterWorklogsToSubcompanyEmployees(logs, isSaptagonSubcompanyEmployee);
   }
-  return { dateRange, source_id, typeLabel, logs, projects, empCode };
+  return {
+    dateRange,
+    source_id,
+    typeLabel,
+    logs,
+    projects,
+    empCode,
+    excludeSourceIds: hideAimantra ? [PROJECT_SOURCE_IDS.AIMANTRA] : [],
+  };
 }
 
 const STOP = new Set([
@@ -655,9 +677,11 @@ export async function runAgent(user, intent) {
   }
 
   if (intent.type === "all_projects_report") {
-    const { dateRange, typeLabel, logs, projects } = await fetchPeriodWorklogs(user, intent);
+    const { dateRange, typeLabel, logs, projects, excludeSourceIds } =
+      await fetchPeriodWorklogs(user, intent);
     const report = buildWeeklyTimeLogReport(logs, dateRange, projects, {
       includeAllDepartments: !typeLabel && !isAimantraOnlyUser() && !isSaptagonOnlyUser(),
+      excludeSourceIds,
     });
     if (typeLabel) {
       report.title = `Weekly Project Time Log Summary (${typeLabel})`;
